@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#cfe3f3">
+<title>Le Grand-Bornand Ski</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#cfe3f3;font:600 14px/1.4 system-ui,sans-serif;color:#0f2233;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.box{position:fixed;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.88)}
+#hud{left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:none}
+#hud b{font-size:28px}
+#top{right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:none;border:0;font:700 14px system-ui;color:#0f2233}
+#msg{left:50%;top:22%;transform:translateX(-50%);font-size:24px;display:none;color:#b3261e}
+.cb{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:0;background:rgba(15,34,51,.55);color:#fff;font-size:30px;display:none;touch-action:none}
+.cb.on{background:rgba(200,56,90,.9)}
+#bL{left:max(16px,env(safe-area-inset-left))}#bR{left:calc(max(16px,env(safe-area-inset-left)) + 98px)}
+#bJ{right:max(16px,env(safe-area-inset-right))}#bB{right:calc(max(16px,env(safe-area-inset-right)) + 98px)}
+#start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(207,227,243,.55)}
+#card{width:min(440px,92vw);max-height:88vh;overflow:auto;background:#fff;border-radius:16px;padding:18px;box-shadow:0 10px 40px rgba(10,40,70,.3)}
+h1{margin:0 0 4px;font-size:26px;font-weight:800}
+#card p{margin:6px 0;color:#52677a}
+.pb{display:flex;width:100%;gap:8px;justify-content:space-between;padding:12px;margin-top:6px;border:1px solid #dde6ec;border-radius:10px;background:#f3f6f8;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pb.go{background:#0a5c8f;color:#fff;border:0;justify-content:center;font-weight:800}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud" class="box"><b id="sp">0</b> km/h · <span id="al">0</span> m · <span id="tm">0:00</span><br><small id="nm"></small></div>
+<button id="top" class="box">☰ Menü</button>
+<div id="msg" class="box"></div>
+<button class="cb" id="bL">◀</button><button class="cb" id="bR">▶</button><button class="cb" id="bB">▼</button><button class="cb" id="bJ">▲</button>
+<div id="start"><div id="card"><h1>Le Grand-Bornand</h1><p id="st">Gelände wird geladen …</p><div id="list"></div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id),G=9.81,KX=77400,KY=111320,C0=[6.430,45.943],BB={w:6.38,e:6.50,s:45.915,n:45.985};
+const X0=(BB.w-C0[0])*KX,X1=(BB.e-C0[0])*KX,Z0=-(BB.n-C0[1])*KY,Z1=-(BB.s-C0[1])*KY;
+const toXZ=(lo,la)=>[(lo-C0[0])*KX,-(la-C0[1])*KY];
+const rnd=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);};
+const st=t=>{$('st').textContent=t;};
+let HF,HW,HH,cpx,cpy,sc,HASP=false,mask,MW=0,MH=0,R,scene,cam,sk,run=false,camH=0;
+const S={x:0,y:0,z:0,vx:0,vz:0,vy:0,h:0,gr:true,steer:0,crash:0,jt:0,t0:0,pitch:0};
+const tc=new Map(),K={};
+
+/* ---------- Höhenmodell (Mapterhorn, wie im Dashboard) ---------- */
+async function loadDEM(){
+ let tpl='https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
+ try{const j=await(await fetch('https://tiles.mapterhorn.com/tilejson.json')).json();if(j.tiles&&j.tiles[0])tpl=j.tiles[0];}catch(e){}
+ const z=12,n=2**z,tx=lo=>(lo+180)/360*n,ty=la=>{const r=la*Math.PI/180;return(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n;};
+ const xa=Math.floor(tx(BB.w)),xb=Math.floor(tx(BB.e)),ya=Math.floor(ty(BB.n)),yb=Math.floor(ty(BB.s)),jobs=[];
+ for(let y=ya;y<=yb;y++)for(let x=xa;x<=xb;x++)jobs.push((async()=>{const r=await fetch(tpl.replace('{z}',z).replace('{x}',x).replace('{y}',y));if(!r.ok)throw Error('Höhenkachel nicht erreichbar ('+r.status+')');return[x,y,await createImageBitmap(await r.blob())];})());
+ const bm=await Promise.all(jobs),T=bm[0][2].width,W=(xb-xa+1)*T,Hh=(yb-ya+1)*T,cv=document.createElement('canvas');
+ cv.width=W;cv.height=Hh;const cx=cv.getContext('2d',{willReadFrequently:true});
+ for(const[x,y,b]of bm)cx.drawImage(b,(x-xa)*T,(y-ya)*T);
+ const d=cx.getImageData(0,0,W,Hh).data;HF=new Float32Array(W*Hh);
+ for(let i=0;i<W*Hh;i++)HF[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;
+ HW=W;HH=Hh;cpx=(tx(C0[0])-xa)*T;cpy=(ty(C0[1])-ya)*T;sc=T*n/(2*Math.PI*6378137*Math.cos(C0[1]*Math.PI/180));
+}
+function H(x,z){let u=cpx+x*sc,v=cpy+z*sc;u=Math.max(0,Math.min(HW-1.01,u));v=Math.max(0,Math.min(HH-1.01,v));const i=u|0,j=v|0,a=u-i,b=v-j,k=j*HW+i;return(HF[k]*(1-a)+HF[k+1]*a)*(1-b)+(HF[k+HW]*(1-a)+HF[k+HW+1]*a)*b;}
+function grad(x,z){const e=6;return[(H(x+e,z)-H(x-e,z))/(2*e),(H(x,z+e)-H(x,z-e))/(2*e)];}
+
+/* ---------- Pisten aus OpenStreetMap (nutzt den Zwischenspeicher des Dashboards) ---------- */
+async function getOSM(){
+ try{const c=JSON.parse(localStorage.getItem('gb-osm-v1')||'null');if(c&&c.data&&c.data.elements&&c.data.elements.length)return c.data;}catch(e){}
+ const bb='(45.90,6.36,46.01,6.55)',q='[out:json][timeout:45];(way["piste:type"="downhill"]'+bb+';relation["piste:type"="downhill"]'+bb+';relation["route"="piste"]["piste:type"="downhill"]'+bb+';);out body geom;';
+ const d=await Promise.any(['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.openstreetmap.fr/api/interpreter'].map(async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),25000);try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q),signal:c.signal});if(!r.ok)throw Error(r.status);const j=await r.json();if(!j.elements)throw Error('leer');return j;}finally{clearTimeout(t);}}));
+ try{localStorage.setItem('gb-osm-v1',JSON.stringify({t:Date.now(),data:d}));}catch(e){}
+ return d;
+}
+function parse(els){
+ const L=[],seen=new Set(),add=(g,t,rn)=>{if(!g||g.length<2)return;const p=g.map(q=>toXZ(q.lon,q.lat));if(p.some(q=>q[0]<X0+30||q[0]>X1-30||q[1]<Z0+30||q[1]>Z1-30))return;const key=(p[0][0]|0)+','+(p[0][1]|0)+','+p.length;if(seen.has(key))return;seen.add(key);L.push({p,n:t.name||rn||t.ref||'',d:t['piste:difficulty']||''});};
+ for(const e of els){if(e.type==='way')add(e.geometry,e.tags||{});else if(e.type==='relation')for(const m of e.members||[])if(m.type==='way')add(m.geometry,m.tags||{},(e.tags||{}).name);}
+ return L;
+}
+const onPiste=(x,z)=>{const i=Math.floor((x-X0)/10),j=Math.floor((z-Z0)/10);return i>=0&&j>=0&&i<MW&&j<MH&&mask[j*MW+i]===1;};
+const lenOf=p=>p.reduce((s,b,i)=>i?s+Math.hypot(b[0]-p[i-1][0],b[1]-p[i-1][1]):0,0);
+
+/* ---------- Welt ---------- */
+function build(pistes){
+ R=new THREE.WebGLRenderer({canvas:$('c'),antialias:true});R.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+ scene=new THREE.Scene();scene.background=new THREE.Color(0xbcd9ef);scene.fog=new THREE.Fog(0xcfe3f3,500,6500);
+ cam=new THREE.PerspectiveCamera(60,1,1,14000);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x9fb4c8,.85));const sun=new THREE.DirectionalLight(0xfff0dc,.75);sun.position.set(800,1000,600);scene.add(sun);
+ const rs=()=>{R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();};rs();addEventListener('resize',rs);
+ // Gelände
+ const nx=Math.ceil((X1-X0)/24),nz=Math.ceil((Z1-Z0)/24),sx=(X1-X0)/nx,sz=(Z1-Z0)/nz,N=(nx+1)*(nz+1),pos=new Float32Array(N*3),col=new Float32Array(N*3);
+ for(let j=0,k=0;j<=nz;j++)for(let i=0;i<=nx;i++,k++){
+  const x=X0+i*sx,z=Z0+j*sz,h=H(x,z),g=grad(x,z),s=Math.hypot(g[0],g[1]),n=rnd(x,z)*.04;
+  pos[k*3]=x;pos[k*3+1]=h;pos[k*3+2]=z;
+  let r=.96,gg=.98,b=1;
+  if(h<1500&&s<.6){const t=Math.min(1,(1500-h)/500)*.5;r-=.18*t;gg-=.1*t;b-=.16*t;}
+  const t2=Math.max(0,Math.min(1,(s-.7)/.5));r+=(.5-r)*t2;gg+=(.55-gg)*t2;b+=(.6-b)*t2;
+  col[k*3]=r-n;col[k*3+1]=gg-n;col[k*3+2]=b-n;
+ }
+ const idx=new Uint32Array(nx*nz*6);let q=0;
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+1,c=a+nx+1,d=c+1;idx[q++]=a;idx[q++]=c;idx[q++]=b;idx[q++]=b;idx[q++]=c;idx[q++]=d;}
+ const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(pos,3));tg.setAttribute('color',new THREE.BufferAttribute(col,3));tg.setIndex(new THREE.BufferAttribute(idx,1));tg.computeVertexNormals();
+ scene.add(new THREE.Mesh(tg,new THREE.MeshLambertMaterial({vertexColors:true})));
+ // Pistenmaske (Bäume bleiben fern, abseits der Piste bremst der Tiefschnee)
+ MW=Math.ceil((X1-X0)/10)+1;MH=Math.ceil((Z1-Z0)/10)+1;mask=new Uint8Array(MW*MH);HASP=pistes.length>0;
+ for(const w of pistes)for(let a=1;a<w.p.length;a++){const[x1,z1]=w.p[a-1],[x2,z2]=w.p[a],m=Math.max(1,Math.ceil(Math.hypot(x2-x1,z2-z1)/5));
+  for(let u=0;u<=m;u++){const x=x1+(x2-x1)*u/m,z=z1+(z2-z1)*u/m,ci=Math.floor((x-X0)/10),cj=Math.floor((z-Z0)/10);
+   for(let di=-2;di<=2;di++)for(let dj=-2;dj<=2;dj++){const i=ci+di,j=cj+dj;if(i>=0&&j>=0&&i<MW&&j<MH&&Math.hypot(di,dj)<=1.5)mask[j*MW+i]=1;}}}
+ // Pistenbänder
+ if(HASP){const P=[],C=[],I=[],cc={novice:[.18,.68,.4],easy:[.12,.5,.85],intermediate:[.9,.26,.22],advanced:[.2,.22,.26]};
+  for(const w of pistes){const c=cc[w.d]||[.4,.5,.58],p=w.p,dp=[];
+   for(let a=0;a<p.length;a++){dp.push(p[a]);if(a<p.length-1){const m=Math.floor(Math.hypot(p[a+1][0]-p[a][0],p[a+1][1]-p[a][1])/8);for(let u=1;u<=m;u++)dp.push([p[a][0]+(p[a+1][0]-p[a][0])*u/(m+1),p[a][1]+(p[a+1][1]-p[a][1])*u/(m+1)]);}}
+   for(let a=0;a<dp.length;a++){const pa=dp[Math.max(0,a-1)],pb=dp[Math.min(dp.length-1,a+1)],dx=pb[0]-pa[0],dz=pb[1]-pa[1],l=Math.hypot(dx,dz)||1,rx=-dz/l*3.5,rz=dx/l*3.5,x=dp[a][0],z=dp[a][1],n=P.length/3;
+    P.push(x-rx,H(x-rx,z-rz)+.9,z-rz,x+rx,H(x+rx,z+rz)+.9,z+rz);C.push(...c,...c);if(a)I.push(n-2,n,n-1,n-1,n,n+1);}}
+  const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));pg.setAttribute('color',new THREE.Float32BufferAttribute(C,3));pg.setIndex(I);
+  scene.add(new THREE.Mesh(pg,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.85,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));}
+ // Bäume (Näherung: zufällig auf waldtauglichem Gelände)
+ const tr=[];
+ for(let x=X0+20;x<X1-20&&tr.length<9000;x+=38)for(let z=Z0+20;z<Z1-20;z+=38){
+  const px=x+(rnd(x,z)-.5)*30,pz=z+(rnd(z,x)-.5)*30,h=H(px,pz);if(h<950||h>1900)continue;
+  const g=grad(px,pz);if(Math.hypot(g[0],g[1])>.75||onPiste(px,pz))continue;
+  if(rnd(px,pz*1.7)>(1900-h)/1100*.5)continue;
+  const s=.8+rnd(pz,px)*.7;tr.push([px,pz,h,s]);const key=Math.floor(px/20)+'_'+Math.floor(pz/20);(tc.get(key)||tc.set(key,[]).get(key)).push([px,pz]);
+ }
+ const g1=new THREE.ConeGeometry(2.6,10,6);g1.translate(0,5,0);const g2=new THREE.ConeGeometry(1.8,6,6);g2.translate(0,8.5,0);
+ const m1=new THREE.InstancedMesh(g1,new THREE.MeshLambertMaterial({color:0x2b5a43}),tr.length),m2=new THREE.InstancedMesh(g2,new THREE.MeshLambertMaterial({color:0xf2f7fb}),tr.length),o=new THREE.Object3D();
+ tr.forEach((t,i)=>{o.position.set(t[0],t[2]-.5,t[1]);o.scale.setScalar(t[3]);o.updateMatrix();m1.setMatrixAt(i,o.matrix);m2.setMatrixAt(i,o.matrix);});
+ scene.add(m1,m2);
+ // Skifahrer
+ sk=new THREE.Group();const M=c=>new THREE.MeshLambertMaterial({color:c}),bx=(w,h,d,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(x,y,z);sk.add(m);};
+ bx(.5,.8,.35,0xd9322a,0,1.05,0);bx(.4,.6,.3,0x23364a,0,.5,0);bx(.12,.05,1.7,0x111111,-.18,.04,-.1);bx(.12,.05,1.7,0x111111,.18,.04,-.1);
+ const hd=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),M(0xf1c9a5));hd.position.y=1.65;sk.add(hd);
+ const ht=new THREE.Mesh(new THREE.SphereGeometry(.23,8,6,0,6.3,0,1.6),M(0x1f3b52));ht.position.y=1.7;sk.add(ht);
+ sk.scale.setScalar(1.8);sk.rotation.order='YXZ';sk.visible=false;scene.add(sk);
+}
+
+/* ---------- Fahren ---------- */
+const flash=t=>{const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(flash.t);flash.t=setTimeout(()=>m.style.display='none',1400);};
+function crash(t){S.crash=1.6;S.vx*=.2;S.vz*=.2;flash(t);}
+function begin(x,z,h,name){
+ Object.assign(S,{x,z,h,y:H(x,z)+.1,vx:0,vz:0,vy:0,gr:true,steer:0,crash:0,jt:0,t0:performance.now()});camH=h;
+ $('nm').textContent=name;$('start').style.display='none';
+ ['hud','top','bL','bR','bB','bJ'].forEach(i=>$(i).style.display='block');sk.visible=true;run=true;
+}
+function step(dt){
+ const inp=(K.R?1:0)-(K.L?1:0);S.steer+=(inp-S.steer)*Math.min(1,dt*10);
+ let fx=Math.sin(S.h),fz=Math.cos(S.h);const g=grad(S.x,S.z);
+ if(S.crash>0){S.crash-=dt;S.vx*=Math.exp(-2.5*dt);S.vz*=Math.exp(-2.5*dt);}
+ else if(S.gr){
+  const k=G/(1+g[0]*g[0]+g[1]*g[1]);S.vx-=g[0]*k*dt;S.vz-=g[1]*k*dt;
+  const sp=Math.hypot(S.vx,S.vz);
+  S.h-=S.steer*2.2/(1+sp*.05)*Math.min(1,sp/3)*dt;
+  fx=Math.sin(S.h);fz=Math.cos(S.h);
+  let vf=S.vx*fx+S.vz*fz,vl=-S.vx*fz+S.vz*fx;const br=K.B?1:0;
+  vl*=Math.exp(-(br?2.5:6.5)*dt);
+  if(sp<7&&!br)vf+=2.2*dt;
+  vf-=((HASP&&!onPiste(S.x,S.z)?.4:.03)+br*4.5)*vf*dt+.0045*vf*Math.abs(vf)*dt;
+  S.vx=vf*fx-vl*fz;S.vz=vf*fz+vl*fx;
+ }
+ if(S.jt>0)S.jt-=dt;
+ if(K.J&&S.gr&&S.jt<=0&&!S.crash){S.vy+=6;S.jt=.35;S.gr=false;}
+ S.x+=S.vx*dt;S.z+=S.vz*dt;
+ if(S.x<X0+40){S.x=X0+40;S.vx=Math.max(0,S.vx);}if(S.x>X1-40){S.x=X1-40;S.vx=Math.min(0,S.vx);}
+ if(S.z<Z0+40){S.z=Z0+40;S.vz=Math.max(0,S.vz);}if(S.z>Z1-40){S.z=Z1-40;S.vz=Math.min(0,S.vz);}
+ const was=S.gr;S.vy-=G*dt;S.y+=S.vy*dt;const gh=H(S.x,S.z);
+ if(S.y<=gh){const g2=grad(S.x,S.z),tv=g2[0]*S.vx+g2[1]*S.vz;if(!was&&tv-S.vy>11&&!S.crash)crash('Sturz!');S.y=gh;S.vy=tv;S.gr=true;}else S.gr=S.y-gh<.06;
+ if(!S.crash&&S.y<gh+3){const ci=Math.floor(S.x/20),cj=Math.floor(S.z/20);
+  for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){const a=tc.get(i+'_'+j);if(a)for(const t of a){const d=Math.hypot(S.x-t[0],S.z-t[1]);if(d<2.2){const u=d||1;S.x=t[0]+(S.x-t[0])/u*3;S.z=t[1]+(S.z-t[1])/u*3;crash('Baum!');}}}}
+}
+function frame(t,dt){
+ if(!run){const a=t/22000;cam.position.set(Math.cos(a)*3200,2600,Math.sin(a)*3200-1000);cam.lookAt(500,1300,-1500);return;}
+ const d=((S.h-camH+Math.PI*3)%(Math.PI*2))-Math.PI;camH+=d*Math.min(1,dt*3);
+ const fx=Math.sin(camH),fz=Math.cos(camH),sp=Math.hypot(S.vx,S.vz),cx=S.x-fx*9,cz=S.z-fz*9;
+ cam.position.set(cx,Math.max(S.y+4,H(cx,cz)+3),cz);cam.lookAt(S.x+fx*5,S.y+1.6,S.z+fz*5);
+ cam.fov=58+Math.min(14,sp*.45);cam.updateProjectionMatrix();
+ const g=grad(S.x,S.z),pit=Math.atan(g[0]*Math.sin(S.h)+g[1]*Math.cos(S.h));S.pitch+=(pit-S.pitch)*Math.min(1,dt*8);
+ sk.position.set(S.x,S.y,S.z);sk.rotation.y=S.h+Math.PI;
+ sk.rotation.x=S.crash>0?1.3:(S.gr?S.pitch:S.pitch*.5);sk.rotation.z=S.crash>0?.8:-S.steer*.4;
+ $('sp').textContent=Math.round(sp*3.6);$('al').textContent=Math.round(S.y);
+ const s=Math.floor((performance.now()-S.t0)/1000);$('tm').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+}
+
+/* ---------- Menü ---------- */
+const DN={novice:['Grün','#2a9d55'],easy:['Blau','#1e7fd6'],intermediate:['Rot','#d93c32'],advanced:['Schwarz','#20252c']},ORD={novice:0,easy:1,intermediate:2,advanced:3};
+function showStart(pistes,note){
+ run=false;if(sk)sk.visible=false;['hud','top','bL','bR','bB','bJ'].forEach(i=>$(i).style.display='none');$('start').style.display='flex';
+ st(note||'Wähle deine Abfahrt. Steuerung: ◀ ▶ lenken, ▼ bremsen, ▲ springen (Tastatur: Pfeile und Leertaste). Handy am besten quer halten.');
+ const gm=new Map();for(const w of pistes){if(!w.n)continue;let o=gm.get(w.n);if(!o){o={n:w.n,d:w.d,ws:[]};gm.set(w.n,o);}if(!o.d)o.d=w.d;o.ws.push(w);}
+ const items=[...gm.values()].sort((a,b)=>(ORD[a.d]??4)-(ORD[b.d]??4)||a.n.localeCompare(b.n,'fr'));
+ const box=$('list');box.innerHTML='';
+ const fr=document.createElement('button');fr.className='pb go';fr.textContent='Freeride ab Mont Lachat';
+ fr.onclick=()=>{const[x,z]=toXZ(6.445,45.958),g=grad(x,z);begin(x,z,Math.atan2(-g[0],-g[1]),'Freeride');};box.appendChild(fr);
+ for(const o of items){
+  const b=document.createElement('button');b.className='pb';const km=o.ws.reduce((s,w)=>s+lenOf(w.p),0)/1000,dn=DN[o.d]||['',' #7c9cac'];
+  const sp1=document.createElement('span'),sp2=document.createElement('span');sp1.textContent='● '+o.n;sp1.style.color=(DN[o.d]||[0,'#52677a'])[1];sp2.textContent=km.toFixed(1)+' km';b.append(sp1,sp2);
+  b.onclick=()=>{let best=null;
+   for(const w of o.ws){let p=w.p;if(H(p[0][0],p[0][1])<H(p[p.length-1][0],p[p.length-1][1]))p=p.slice().reverse();const hh=H(p[0][0],p[0][1]);if(!best||hh>best.h)best={p,h:hh};}
+   const p=best.p;let k=1;while(k<p.length-1&&Math.hypot(p[k][0]-p[0][0],p[k][1]-p[0][1])<25)k++;
+   begin(p[0][0],p[0][1],Math.atan2(p[k][0]-p[0][0],p[k][1]-p[0][1]),o.n);};
+  box.appendChild(b);
+ }
+}
+
+/* ---------- Eingabe ---------- */
+const KM={ArrowLeft:'L',a:'L',ArrowRight:'R',d:'R',ArrowDown:'B',s:'B',' ':'J',ArrowUp:'J',w:'J'};
+addEventListener('keydown',e=>{const k=KM[e.key];if(k){K[k]=1;e.preventDefault();}});
+addEventListener('keyup',e=>{const k=KM[e.key];if(k)K[k]=0;});
+addEventListener('contextmenu',e=>e.preventDefault());
+for(const[id,k]of[['bL','L'],['bR','R'],['bB','B'],['bJ','J']]){const b=$(id);
+ b.addEventListener('pointerdown',e=>{K[k]=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();});
+ ['pointerup','pointercancel'].forEach(t=>b.addEventListener(t,()=>{K[k]=0;b.classList.remove('on');}));}
+
+/* ---------- Start ---------- */
+try{
+ if(!window.THREE)throw Error('three.js konnte nicht geladen werden. Bitte Verbindung prüfen.');
+ st('Höhenmodell wird geladen …');await loadDEM();
+ st('Pistendaten werden geladen …');
+ let pistes=[],note='';try{pistes=parse((await getOSM()).elements);}catch(e){note='Pistendaten nicht erreichbar, nur Freeride möglich. Zum Neuladen die Seite aktualisieren.';}
+ st('Welt wird aufgebaut …');await new Promise(r=>setTimeout(r,30));
+ build(pistes);showStart(pistes,note);
+ $('top').onclick=()=>showStart(pistes);
+ let last=performance.now();
+ const loop=now=>{requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(run){step(dt/2);step(dt/2);}frame(now,dt);R.render(scene,cam);};
+ requestAnimationFrame(loop);
+}catch(e){$('card').innerHTML='<h1>Fehler</h1><p></p><button class="pb go" onclick="location.reload()">Neu laden</button>';$('card').querySelector('p').textContent=e.message;}
+})();
+</script>
+</body></html>
