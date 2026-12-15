@@ -9,7 +9,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%}
 .box{position:fixed;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.88)}
 #hud{left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:none}
 #hud b{font-size:28px}
-#top{right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:none;border:0;font:700 14px system-ui;color:#0f2233}
+#bar{position:fixed;right:calc(max(12px,env(safe-area-inset-right)) + 52px);top:max(10px,env(safe-area-inset-top));display:none;gap:8px}
+#bar button,#fs{padding:8px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.88);font:700 15px system-ui;color:#0f2233;cursor:pointer}
+#fs{position:fixed;z-index:5;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:42px;padding:8px 0}
+#hint{left:50%;bottom:22px;transform:translateX(-50%);display:none;font-size:13px;max-width:56vw;text-align:center}
+#bJ{width:64px;height:64px;font-size:24px}
 #msg{left:50%;top:22%;transform:translateX(-50%);font-size:24px;display:none;color:#b3261e}
 .cb{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:0;background:rgba(15,34,51,.55);color:#fff;font-size:30px;display:none;touch-action:none}
 .cb.on{background:rgba(200,56,90,.9)}
@@ -24,9 +28,9 @@ h1{margin:0 0 4px;font-size:26px;font-weight:800}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="hud" class="box"><b id="sp">0</b> km/h · <span id="al">0</span> m · <span id="tm">0:00</span><br><small id="nm"></small></div>
-<button id="top" class="box">☰ Menü</button>
+<div id="bar"><button id="rs" aria-label="Neustart">↺</button><button id="top">☰ Menü</button></div><button id="fs" aria-label="Vollbild">⛶</button><div id="hint" class="box">Links oder rechts drücken: lenken · beide Seiten: bremsen · nach oben wischen: springen</div>
 <div id="msg" class="box"></div>
-<button class="cb" id="bL">◀</button><button class="cb" id="bR">▶</button><button class="cb" id="bB">▼</button><button class="cb" id="bJ">▲</button>
+<button class="cb" id="bJ">▲</button>
 <div id="start"><div id="card"><h1>Le Grand-Bornand</h1><p id="st">Gelände wird geladen …</p><div id="list"></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>window.THREE||document.write('<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/script>');</script>
@@ -37,6 +41,8 @@ const X0=(BB.w-C0[0])*KX,X1=(BB.e-C0[0])*KX,Z0=-(BB.n-C0[1])*KY,Z1=-(BB.s-C0[1])
 const toXZ=(lo,la)=>[(lo-C0[0])*KX,-(la-C0[1])*KY];
 const rnd=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);};
 const st=t=>{$('st').textContent=t;};
+const ui=on=>{$('hud').style.display=on?'block':'none';$('bar').style.display=on?'flex':'none';$('bJ').style.display=on?'block':'none';};
+let lastRun=null;
 let HF,HW,HH,cpx,cpy,sc,HASP=false,mask,MW=0,MH=0,R,scene,cam,sk,run=false,camH=0;
 const S={x:0,y:0,z:0,vx:0,vz:0,vy:0,h:0,gr:true,steer:0,crash:0,jt:0,t0:0,pitch:0};
 const tc=new Map(),K={};
@@ -134,38 +140,38 @@ function crash(t){S.crash=1.6;S.vx*=.2;S.vz*=.2;flash(t);}
 function begin(x,z,h,name){
  Object.assign(S,{x,z,h,y:H(x,z)+.1,vx:0,vz:0,vy:0,gr:true,steer:0,crash:0,jt:0,t0:performance.now()});camH=h;
  $('nm').textContent=name;$('start').style.display='none';
- ['hud','top','bL','bR','bB','bJ'].forEach(i=>$(i).style.display='block');sk.visible=true;run=true;
+ ui(1);sk.visible=true;run=true;lastRun=[x,z,h,name];const hn=$('hint');hn.style.display='block';clearTimeout(begin.t);begin.t=setTimeout(()=>hn.style.display='none',7000);
 }
 function step(dt){
- const inp=(K.R?1:0)-(K.L?1:0);S.steer+=(inp-S.steer)*Math.min(1,dt*10);
+ const both=K.L&&K.R,inp=both?0:(K.R?1:0)-(K.L?1:0);S.steer+=(inp-S.steer)*Math.min(1,dt*7);
  let fx=Math.sin(S.h),fz=Math.cos(S.h);const g=grad(S.x,S.z);
  if(S.crash>0){S.crash-=dt;S.vx*=Math.exp(-2.5*dt);S.vz*=Math.exp(-2.5*dt);}
  else if(S.gr){
   const k=G/(1+g[0]*g[0]+g[1]*g[1]);S.vx-=g[0]*k*dt;S.vz-=g[1]*k*dt;
   const sp=Math.hypot(S.vx,S.vz);
-  S.h-=S.steer*2.2/(1+sp*.05)*Math.min(1,sp/3)*dt;
+  S.h-=S.steer*3/(1+sp*.04)*Math.min(1,sp/3)*dt;
   fx=Math.sin(S.h);fz=Math.cos(S.h);
-  let vf=S.vx*fx+S.vz*fz,vl=-S.vx*fz+S.vz*fx;const br=K.B?1:0;
-  vl*=Math.exp(-(br?2.5:6.5)*dt);
+  let vf=S.vx*fx+S.vz*fz,vl=-S.vx*fz+S.vz*fx;const br=(K.B||both)?1:0;
+  vl*=Math.exp(-(br?2.5:8)*dt);
   if(sp<7&&!br)vf+=2.2*dt;
   vf-=((HASP&&!onPiste(S.x,S.z)?.4:.03)+br*4.5)*vf*dt+.0045*vf*Math.abs(vf)*dt;
   S.vx=vf*fx-vl*fz;S.vz=vf*fz+vl*fx;
  }
  if(S.jt>0)S.jt-=dt;
- if(K.J&&S.gr&&S.jt<=0&&!S.crash){S.vy+=6;S.jt=.35;S.gr=false;}
+ if(K.J&&S.gr&&S.jt<=0&&!S.crash){S.vy+=6.5;S.jt=.35;S.gr=false;}
  S.x+=S.vx*dt;S.z+=S.vz*dt;
  if(S.x<X0+40){S.x=X0+40;S.vx=Math.max(0,S.vx);}if(S.x>X1-40){S.x=X1-40;S.vx=Math.min(0,S.vx);}
  if(S.z<Z0+40){S.z=Z0+40;S.vz=Math.max(0,S.vz);}if(S.z>Z1-40){S.z=Z1-40;S.vz=Math.min(0,S.vz);}
  const was=S.gr;S.vy-=G*dt;S.y+=S.vy*dt;const gh=H(S.x,S.z);
  if(S.y<=gh){const g2=grad(S.x,S.z),tv=g2[0]*S.vx+g2[1]*S.vz;if(!was&&tv-S.vy>11&&!S.crash)crash('Sturz!');S.y=gh;S.vy=tv;S.gr=true;}else S.gr=S.y-gh<.06;
  if(!S.crash&&S.y<gh+3){const ci=Math.floor(S.x/20),cj=Math.floor(S.z/20);
-  for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){const a=tc.get(i+'_'+j);if(a)for(const t of a){const d=Math.hypot(S.x-t[0],S.z-t[1]);if(d<2.2){const u=d||1;S.x=t[0]+(S.x-t[0])/u*3;S.z=t[1]+(S.z-t[1])/u*3;crash('Baum!');}}}}
+  for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){const a=tc.get(i+'_'+j);if(a)for(const t of a){const d=Math.hypot(S.x-t[0],S.z-t[1]);if(d<1.8){const u=d||1;S.x=t[0]+(S.x-t[0])/u*3;S.z=t[1]+(S.z-t[1])/u*3;crash('Baum!');}}}}
 }
 function frame(t,dt){
  if(!run){const a=t/22000;cam.position.set(Math.cos(a)*3200,2600,Math.sin(a)*3200-1000);cam.lookAt(500,1300,-1500);return;}
  const d=((S.h-camH+Math.PI*3)%(Math.PI*2))-Math.PI;camH+=d*Math.min(1,dt*3);
- const fx=Math.sin(camH),fz=Math.cos(camH),sp=Math.hypot(S.vx,S.vz),cx=S.x-fx*9,cz=S.z-fz*9;
- cam.position.set(cx,Math.max(S.y+4,H(cx,cz)+3),cz);cam.lookAt(S.x+fx*5,S.y+1.6,S.z+fz*5);
+ const fx=Math.sin(camH),fz=Math.cos(camH),sp=Math.hypot(S.vx,S.vz),cx=S.x-fx*8,cz=S.z-fz*8;
+ cam.position.set(cx,Math.max(S.y+3.4,H(cx,cz)+3),cz);cam.lookAt(S.x+fx*5,S.y+1.6,S.z+fz*5);
  cam.fov=58+Math.min(14,sp*.45);cam.updateProjectionMatrix();
  const g=grad(S.x,S.z),pit=Math.atan(g[0]*Math.sin(S.h)+g[1]*Math.cos(S.h));S.pitch+=(pit-S.pitch)*Math.min(1,dt*8);
  sk.position.set(S.x,S.y,S.z);sk.rotation.y=S.h+Math.PI;
@@ -177,8 +183,8 @@ function frame(t,dt){
 /* ---------- Menü ---------- */
 const DN={novice:['Grün','#2a9d55'],easy:['Blau','#1e7fd6'],intermediate:['Rot','#d93c32'],advanced:['Schwarz','#20252c']},ORD={novice:0,easy:1,intermediate:2,advanced:3};
 function showStart(pistes,note){
- run=false;if(sk)sk.visible=false;['hud','top','bL','bR','bB','bJ'].forEach(i=>$(i).style.display='none');$('start').style.display='flex';
- st(note||'Wähle deine Abfahrt. Steuerung: ◀ ▶ lenken, ▼ bremsen, ▲ springen (Tastatur: Pfeile und Leertaste). Handy am besten quer halten.');
+ run=false;if(sk)sk.visible=false;ui(0);$('hint').style.display='none';$('start').style.display='flex';
+ st(note||'Wähle deine Abfahrt. Steuerung: linke oder rechte Bildschirmhälfte drücken zum Lenken, beide zusammen bremsen, nach oben wischen oder ▲ springen. Handy quer halten.');
  const gm=new Map();for(const w of pistes){if(!w.n)continue;let o=gm.get(w.n);if(!o){o={n:w.n,d:w.d,ws:[]};gm.set(w.n,o);}if(!o.d)o.d=w.d;o.ws.push(w);}
  const items=[...gm.values()].sort((a,b)=>(ORD[a.d]??4)-(ORD[b.d]??4)||a.n.localeCompare(b.n,'fr'));
  const box=$('list');box.innerHTML='';
@@ -200,9 +206,35 @@ const KM={ArrowLeft:'L',a:'L',ArrowRight:'R',d:'R',ArrowDown:'B',s:'B',' ':'J',A
 addEventListener('keydown',e=>{const k=KM[e.key];if(k){K[k]=1;e.preventDefault();}});
 addEventListener('keyup',e=>{const k=KM[e.key];if(k)K[k]=0;});
 addEventListener('contextmenu',e=>e.preventDefault());
-for(const[id,k]of[['bL','L'],['bR','R'],['bB','B'],['bJ','J']]){const b=$(id);
+for(const[id,k]of[['bJ','J']]){const b=$(id);
  b.addEventListener('pointerdown',e=>{K[k]=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();});
  ['pointerup','pointercancel'].forEach(t=>b.addEventListener(t,()=>{K[k]=0;b.classList.remove('on');}));}
+
+const ptr=new Map(),cvs=$('c'),upd=()=>{let l=0,r=0;for(const p of ptr.values()){if(p.s<0)l=1;else r=1;}K.L=l;K.R=r;};
+cvs.addEventListener('pointerdown',e=>{ptr.set(e.pointerId,{s:e.clientX<innerWidth/2?-1:1,y:e.clientY,j:0});try{cvs.setPointerCapture(e.pointerId);}catch(_){}upd();e.preventDefault();});
+cvs.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(p&&!p.j&&p.y-e.clientY>70){p.j=1;K.J=1;setTimeout(()=>{K.J=0;},160);}});
+['pointerup','pointercancel'].forEach(t=>cvs.addEventListener(t,e=>{ptr.delete(e.pointerId);upd();}));
+const fe=document.documentElement,rfs=fe.requestFullscreen||fe.webkitRequestFullscreen;
+if(!rfs)$('fs').style.display='none';
+$('fs').onclick=async()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{await rfs.call(fe);try{await screen.orientation.lock('landscape');}catch(_){}}}catch(e){}};
+$('rs').onclick=()=>{if(lastRun)begin(...lastRun);};
+
+/* ---------- Häuser (aus OSM, Näherung als Kästen mit Dach) ---------- */
+async function houses(){
+ let list=null;try{list=JSON.parse(localStorage.getItem('gb-houses2'));}catch(e){}
+ if(!list||!list.length){try{const bb='(45.925,6.40,46.01,6.55)',q='[out:json][timeout:60];way["building"]'+bb+';out body geom;';
+  const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:'data='+encodeURIComponent(q)});const j=await r.json();
+  list=(j.elements||[]).filter(e=>e.geometry&&e.geometry.length>3).slice(0,3000).map(e=>[e.geometry.map(q=>[+q.lon.toFixed(5),+q.lat.toFixed(5)]),Math.min(18,parseFloat(e.tags&&e.tags.height)||parseFloat(e.tags&&e.tags['building:levels'])*3||6)]);
+  try{localStorage.setItem('gb-houses2',JSON.stringify(list));}catch(e){}}catch(e){return;}}
+ const bx=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1).translate(0,.5,0),new THREE.MeshLambertMaterial({color:0x8a5a3a}),list.length),rf=new THREE.InstancedMesh(new THREE.ConeGeometry(.7,1,4).rotateY(Math.PI/4).translate(0,.5,0),new THREE.MeshLambertMaterial({color:0xf4f8fc}),list.length),o=new THREE.Object3D();
+ let n=0;
+ for(const[r,h]of list){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const[lo,la]of r){const[x,z]=toXZ(lo,la);a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,z);d=Math.max(d,z);}
+  if(a<X0||b>X1||c<Z0||d>Z1)continue;
+  const w=Math.min(40,Math.max(4,b-a)),l=Math.min(40,Math.max(4,d-c)),x=(a+b)/2,z=(c+d)/2,y=H(x,z)-.5;
+  o.position.set(x,y,z);o.scale.set(w,h,l);o.updateMatrix();bx.setMatrixAt(n,o.matrix);
+  o.position.set(x,y+h,z);o.scale.set(w*1.15,Math.min(w,l)*.5+2,l*1.15);o.updateMatrix();rf.setMatrixAt(n,o.matrix);n++;}
+ bx.count=rf.count=n;scene.add(bx,rf);
+}
 
 /* ---------- Start ---------- */
 try{
@@ -211,10 +243,10 @@ try{
  st('Pistendaten werden geladen …');
  let pistes=[],note='';try{pistes=parse((await getOSM()).elements);}catch(e){note='Pistendaten nicht erreichbar, nur Freeride möglich. Zum Neuladen die Seite aktualisieren.';}
  st('Welt wird aufgebaut …');await new Promise(r=>setTimeout(r,30));
- build(pistes);showStart(pistes,note);
+ build(pistes);showStart(pistes,note);houses();
  $('top').onclick=()=>showStart(pistes);
- let last=performance.now();
- const loop=now=>{requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(run){step(dt/2);step(dt/2);}frame(now,dt);R.render(scene,cam);};
+ let last=performance.now(),acc=0,nf=0,pr=Math.min(devicePixelRatio||1,1.5);
+ const loop=now=>{requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;acc+=dt;if(++nf===90){if(acc/90>.036&&pr>.7){pr*=.85;R.setPixelRatio(pr);R.setSize(innerWidth,innerHeight,false);}acc=0;nf=0;}if(run){step(dt/2);step(dt/2);}frame(now,dt);R.render(scene,cam);};
  requestAnimationFrame(loop);
 }catch(e){$('card').innerHTML='<h1>Fehler</h1><p></p><button class="pb go" onclick="location.reload()">Neu laden</button>';$('card').querySelector('p').textContent=e.message;}
 })();
