@@ -1276,32 +1276,50 @@ function H(x,z){return H0(x,z)*EX;}
 const flash=t=>{const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(flash.t);flash.t=setTimeout(()=>m.style.display='none',1400);};
 function crash(t){S.crash=1.6;S.vx*=.2;S.vz*=.2;flash(t);}
 
+function gradS(x,z){const e=14,g=grad(x,z);return[(g[0]+(H(x+e,z)-H(x-e,z))/(2*e))/2,(g[1]+(H(x,z+e)-H(x,z-e))/(2*e))/2];}
 function step(dt){
- const both=K.L&&K.R,inp=both?0:(K.R?1:0)-(K.L?1:0);S.steer+=(inp-S.steer)*Math.min(1,dt*7);
- let fx=Math.sin(S.h),fz=Math.cos(S.h);const g=grad(S.x,S.z);
- if(S.crash>0){S.crash-=dt;S.vx*=Math.exp(-2.5*dt);S.vz*=Math.exp(-2.5*dt);}
- else if(S.gr){
-  const k=G/(1+g[0]*g[0]+g[1]*g[1]);S.vx-=g[0]*k*dt;S.vz-=g[1]*k*dt;
-  const sp=Math.hypot(S.vx,S.vz);
-  S.h-=S.steer*3/(1+sp*.04)*Math.min(1,sp/3)*dt;
-  fx=Math.sin(S.h);fz=Math.cos(S.h);
-  let vf=S.vx*fx+S.vz*fz,vl=-S.vx*fz+S.vz*fx;const br=(K.B||both)?1:0;
-  vl*=Math.exp(-(br?2.5:8)*dt);
-  if(sp<7&&!br)vf+=2.2*dt;
-  vf-=((HASP&&!onPiste(S.x,S.z)?.4:.03)+br*4.5)*vf*dt+.0045*vf*Math.abs(vf)*dt;
+ const both=K.L&&K.R,inp=both?0:(K.R?1:0)-(K.L?1:0),br=(K.B||both)?1:0;
+ S.steer+=(inp-S.steer)*Math.min(1,dt*7);
+ const g=gradS(S.x,S.z),gm=Math.hypot(g[0],g[1]),cosT=1/Math.sqrt(1+gm*gm);
+ let fx=Math.sin(S.h),fz=Math.cos(S.h),sp=Math.hypot(S.vx,S.vz);
+ if(S.crash>0){
+  S.crash-=dt;const d=Math.exp(-3*dt);S.vx*=d;S.vz*=d;
+  if(S.crash<=0)S.h=Math.atan2(-g[0],-g[1]);
+ }else if(S.gr){
+  // Hangabtrieb
+  const k=G*cosT*cosT;S.vx-=g[0]*k*dt;S.vz-=g[1]*k*dt;sp=Math.hypot(S.vx,S.vz);
+  // Kurven: Querbeschleunigung begrenzt, bei Tempo weite Bögen, langsam enge
+  const w=S.steer*Math.min(3.4,22/Math.max(sp,6))*Math.min(1,sp/2.5);
+  S.h-=w*dt;fx=Math.sin(S.h);fz=Math.cos(S.h);
+  let vf=S.vx*fx+S.vz*fz,vl=-S.vx*fz+S.vz*fx;
+  // Kantengriff, beim Bremsen rutscht der Ski seitlich
+  vl*=Math.exp(-(br?2.2:9)*dt);
+  // Reibung: Piste glatt, Tiefschnee zäh, Luftwiderstand, Kurvenbremse
+  const pis=!HASP||onPiste(S.x,S.z),dec=(pis?.035:.11)*G*cosT+.0042*vf*vf+(pis?0:.22*Math.abs(vf))+(br?8:0)+Math.abs(w)*.06*Math.abs(vf);
+  vf=vf>0?Math.max(0,vf-dec*dt):Math.min(0,vf+dec*dt);
+  if(!br&&Math.abs(vf)<6&&gm<.12)vf+=1.8*dt;
+  if(br&&Math.hypot(vf,vl)<.8&&gm<.55){vf=0;vl=0;}
   S.vx=vf*fx-vl*fz;S.vz=vf*fz+vl*fx;
- }
+  const v2=Math.hypot(S.vx,S.vz);if(v2>42){S.vx*=42/v2;S.vz*=42/v2;}
+ }else{S.h-=S.steer*1.3*dt;const d=Math.exp(-.012*dt);S.vx*=d;S.vz*=d;}
  if(S.jt>0)S.jt-=dt;
- if(K.J&&S.gr&&S.jt<=0&&!S.crash){S.vy+=6.5;S.jt=.35;S.gr=false;}
+ if(K.J&&S.gr&&S.jt<=0&&!S.crash){S.vy+=6.5+Math.min(3,Math.hypot(S.vx,S.vz)*.08);S.jt=.35;S.gr=false;}
  S.x+=S.vx*dt;S.z+=S.vz*dt;
  if(S.x<X0+40){S.x=X0+40;S.vx=Math.max(0,S.vx);}if(S.x>X1-40){S.x=X1-40;S.vx=Math.min(0,S.vx);}
  if(S.z<Z0+40){S.z=Z0+40;S.vz=Math.max(0,S.vz);}if(S.z>Z1-40){S.z=Z1-40;S.vz=Math.min(0,S.vz);}
  const was=S.gr;S.vy-=G*dt;S.y+=S.vy*dt;const gh=H(S.x,S.z);
- if(S.y<=gh){const g2=grad(S.x,S.z),tv=g2[0]*S.vx+g2[1]*S.vz;if(!was&&tv-S.vy>11&&!S.crash)crash('Sturz!');S.y=gh;S.vy=tv;S.gr=true;}else S.gr=S.y-gh<.06;
- if(!S.crash&&S.y<gh+3){const ci=Math.floor(S.x/20),cj=Math.floor(S.z/20);
+ if(S.y<=gh){
+  const g2=gradS(S.x,S.z),N=Math.sqrt(1+g2[0]*g2[0]+g2[1]*g2[1]);
+  if(!was){
+   const imp=-(S.vy-g2[0]*S.vx-g2[1]*S.vz)/N,spn=Math.hypot(S.vx,S.vz),al=spn>6?(S.vx*Math.sin(S.h)+S.vz*Math.cos(S.h))/spn:1;
+   if(!S.crash&&(imp>13||al<.55))crash(imp>13?'Zu hart gelandet!':'Schräg gelandet!');
+   else{const l=1-Math.min(.25,Math.max(0,imp-4)*.02);S.vx*=l;S.vz*=l;}
+  }
+  S.y=gh;S.vy=g2[0]*S.vx+g2[1]*S.vz;S.gr=true;
+ }else S.gr=S.y-gh<.06;
+ if(!S.crash&&S.y<gh+3&&Math.hypot(S.vx,S.vz)>2){const ci=Math.floor(S.x/20),cj=Math.floor(S.z/20);
   for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){const a=tc.get(i+'_'+j);if(a)for(const t of a){const d=Math.hypot(S.x-t[0],S.z-t[1]);if(d<1.8){const u=d||1;S.x=t[0]+(S.x-t[0])/u*3;S.z=t[1]+(S.z-t[1])/u*3;crash('Baum!');}}}}
 }
-
 const onPiste=(x,z)=>{const i=Math.floor((x-X0)/10),j=Math.floor((z-Z0)/10);return i>=0&&j>=0&&i<MW&&j<MH&&mask[j*MW+i]===1;};
 function mkPistes(){
  PISTES2=[];
@@ -1317,7 +1335,7 @@ function begin(x,z,h,name){
  $('nm').textContent=name;$('start').style.display='none';$('pick').style.display='none';picking=false;if(pmk){pmk.remove();pmk=null;}pickPt=null;
  ui(1);run=true;$('touch').style.pointerEvents='auto';lastRun=[x,z,h,name];
  const hn=$('hint');hn.style.display='block';clearTimeout(begin.t);begin.t=setTimeout(()=>hn.style.display='none',7000);
- camUpdate(.016);
+ camUpdate(.016,true);
 }
 const DN={novice:['Grün','#2a9d55'],easy:['Blau','#1e7fd6'],intermediate:['Rot','#d93c32'],advanced:['Schwarz','#20252c']},ORD={novice:0,easy:1,intermediate:2,advanced:3};
 function showStart(pistes,note){
@@ -1375,20 +1393,24 @@ function skierFC(){
  const box=(a,s,l,w,b,h,c)=>{const cx=S.x+(f[0]*a+r[0]*s)*SK,cz=S.z+(f[1]*a+r[1]*s)*SK,ring=[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([u,v])=>toLL(cx+(f[0]*u*l/2+r[0]*v*w/2)*SK,cz+(f[1]*u*l/2+r[1]*v*w/2)*SK));return{type:'Feature',properties:{c,b:b*SK+air,h:h*SK+air},geometry:{type:'Polygon',coordinates:[ring]}};};
  return{type:'FeatureCollection',features:[box(.1,-.22,1.7,.14,0,.1,'#111111'),box(.1,.22,1.7,.14,0,.1,'#111111'),box(0,0,.45,.5,.1,.8*q,'#23364a'),box(0,0,.4,.6,.8*q,1.5*q,'#d9322a'),box(0,0,.3,.3,1.5*q,1.8*q,'#f1c9a5'),box(0,0,.34,.34,1.72*q,1.92*q,'#1f3b52')]};
 }
-function camUpdate(dt){
- const d=((S.h-camH+Math.PI*3)%(Math.PI*2))-Math.PI;camH+=d*Math.min(1,dt*3);
- const fx=Math.sin(camH),fz=Math.cos(camH),Hp=M.getContainer().clientHeight||400;
- M.jumpTo({center:toLL(S.x+fx*10,S.z+fz*10),bearing:Math.atan2(fx,-fz)*180/Math.PI,pitch:70,zoom:Math.log2(78271.5*Math.cos(C0[1]*Math.PI/180)*1.5*Hp/DIST)});
+const cs={x:0,z:0,a:0};
+function camUpdate(dt,snap){
+ const d=((S.h-camH+Math.PI*3)%(Math.PI*2))-Math.PI;camH+=d*Math.min(1,dt*2.5);
+ const sp=Math.hypot(S.vx,S.vz),fx=Math.sin(camH),fz=Math.cos(camH),back=22+Math.min(10,sp*.35),up=12+Math.min(6,sp*.2),bx=S.x-fx*back,bz=S.z-fz*back,ta=Math.max(S.y+up,H(bx,bz)+10),k=snap?1:Math.min(1,dt*7);
+ cs.x+=(bx-cs.x)*k;cs.z+=(bz-cs.z)*k;cs.a+=(ta-cs.a)*k;
+ const alt=Math.max(cs.a,H(cs.x,cs.z)+9),tx=S.x+fx*8,tz=S.z+fz*8,ty=S.y+2,dx=tx-cs.x,dz=tz-cs.z,dh=Math.hypot(dx,dz);
+ const c=M.getFreeCameraOptions();c.position=maplibregl.MercatorCoordinate.fromLngLat(toLL(cs.x,cs.z),alt);
+ c.setPitchBearing(Math.max(0,Math.min(85,Math.atan2(dh,alt-ty)*180/Math.PI)),Math.atan2(dx,-dz)*180/Math.PI);M.setFreeCameraOptions(c);
 }
-let last=performance.now();
+let last=performance.now(),acc=0;
 function loop(now){
  requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(!run)return;
- step(dt/2);step(dt/2);
+ acc+=dt;let n=0;while(acc>=1/120&&n<8){step(1/120);acc-=1/120;n++;}
  $('sp').textContent=Math.round(Math.hypot(S.vx,S.vz)*3.6);$('al').textContent=Math.round(S.y/EX);const s=Math.floor((performance.now()-S.t0)/1000);$('tm').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
  M.getSource('g-skier').setData(skierFC());camUpdate(dt);
 }
 function setup(){
- M=mapInstance;M.keyboard.disable();M.resize();
+ M=mapInstance;M.keyboard.disable();M.setMaxPitch(85);M.resize();
  M.addSource('g-skier',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
  M.addLayer({id:'g-skier',type:'fill-extrusion',source:'g-skier',paint:{'fill-extrusion-color':['get','c'],'fill-extrusion-base':['get','b'],'fill-extrusion-height':['get','h'],'fill-extrusion-opacity':1}});
  mkPistes();M.on('click',onPick);
