@@ -1387,7 +1387,7 @@ function onPick(e){
 }
 $('pgo').onclick=()=>{if(!pickPt)return;const g=grad(pickPt[0],pickPt[1]);begin(pickPt[0],pickPt[1],Math.atan2(-g[0],-g[1]),'Eigener Start');};
 $('pback').onclick=()=>{picking=false;$('pick').style.display='none';$('start').style.display='flex';};
-const SK=1.6;
+const SK=3;
 function skierFC(){
  const f=[Math.sin(S.h),Math.cos(S.h)],r=[-f[1],f[0]],air=Math.max(0,S.y-H(S.x,S.z)),sp=Math.hypot(S.vx,S.vz),tk=Math.min(1,sp/25),cr=S.crash>0,q=cr?.35:1-.12*tk,ln=cr?0:S.steer*.18,fw=cr?.6:.15*tk,out=[];
  const box=(a,s,l,w,b,h,c,up)=>{
@@ -1408,17 +1408,17 @@ function skierFC(){
 const cs={x:0,z:0,a:0};
 function camUpdate(dt,snap){
  const d=((S.h-camH+Math.PI*3)%(Math.PI*2))-Math.PI;camH+=d*Math.min(1,dt*2.5);
- const sp=Math.hypot(S.vx,S.vz),fx=Math.sin(camH),fz=Math.cos(camH),back=40+Math.min(15,sp*.5),up=30+Math.min(10,sp*.3),bx=S.x-fx*back,bz=S.z-fz*back,ta=Math.max(S.y+up,H(bx,bz)+14),k=snap?1:Math.min(1,dt*7);
+ const sp=Math.hypot(S.vx,S.vz),fx=Math.sin(camH),fz=Math.cos(camH),back=22+Math.min(10,sp*.35),up=12+Math.min(6,sp*.2),bx=S.x-fx*back,bz=S.z-fz*back,ta=Math.max(S.y+up,H(bx,bz)+10),k=snap?1:Math.min(1,dt*7);
  cs.x+=(bx-cs.x)*k;cs.z+=(bz-cs.z)*k;cs.a+=(ta-cs.a)*k;
- const alt=Math.max(cs.a,H(cs.x,cs.z)+12),tx=S.x+fx*14,tz=S.z+fz*14,ty=H(tx,tz)+2,dx=tx-cs.x,dz=tz-cs.z,dh=Math.hypot(dx,dz);
+ const alt=Math.max(cs.a,H(cs.x,cs.z)+9),tx=S.x+fx*8,tz=S.z+fz*8,ty=H(tx,tz)+2,dx=tx-cs.x,dz=tz-cs.z,dh=Math.hypot(dx,dz);
  const dist=Math.hypot(dh,alt-ty),Hp=M.getContainer().clientHeight||400;
  M.jumpTo({center:toLL(tx,tz),bearing:Math.atan2(dx,-dz)*180/Math.PI,pitch:Math.max(0,Math.min(85,Math.atan2(dh,alt-ty)*180/Math.PI)),zoom:Math.log2(78271.5*Math.cos(C0[1]*Math.PI/180)*1.5*Hp/dist)});
 }
-let last=performance.now(),acc=0;const TS=1.6;
+let last=performance.now(),acc=0;
 function loop(now){
  requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(!run)return;
- acc+=dt*TS;let n=0;while(acc>=1/120&&n<14){step(1/120);acc-=1/120;n++;}
- $('sp').textContent=Math.round(Math.hypot(S.vx,S.vz)*3.6*TS);$('al').textContent=Math.round(S.y/EX);const s=Math.floor((performance.now()-S.t0)/1000);$('tm').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+ acc+=dt;let n=0;while(acc>=1/120&&n<8){step(1/120);acc-=1/120;n++;}
+ $('sp').textContent=Math.round(Math.hypot(S.vx,S.vz)*3.6);$('al').textContent=Math.round(S.y/EX);const s=Math.floor((performance.now()-S.t0)/1000);$('tm').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
  M.getSource('g-skier').setData(skierFC());camUpdate(dt);
 }
 function setup(){
