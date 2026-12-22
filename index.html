@@ -1251,7 +1251,7 @@ h1{margin:0 0 4px;font-size:26px;font-weight:800}
 <div id="touch"></div><div id="sl"><i class="kn"></i></div><div id="sr"><i class="kn"></i></div><div id="haze"></div><canvas id="fx"></canvas>
 <script id="gbgame">
 (()=>{
-const $=id=>document.getElementById(id),G=9.81,KX=77400,KY=111320,C0=[6.430,45.943],BB={w:6.36,e:6.55,s:45.90,n:46.01},EX=1.6,DIST=38;
+const $=id=>document.getElementById(id),G=9.81,KX=77400,KY=111320,C0=[6.430,45.943],BB={w:6.36,e:6.55,s:45.90,n:46.01},EX=2.0,DIST=38;
 const X0=(BB.w-C0[0])*KX,X1=(BB.e-C0[0])*KX,Z0=-(BB.n-C0[1])*KY,Z1=-(BB.s-C0[1])*KY;
 const toXZ=(lo,la)=>[(lo-C0[0])*KX,-(la-C0[1])*KY],toLL=(x,z)=>[C0[0]+x/KX,C0[1]-z/KY];
 const st=t=>{$('st').textContent=t;};
@@ -1285,8 +1285,8 @@ function crash(t){S.spin=0;S.air=0;S.crash=1.6;S.vx*=.2;S.vz*=.2;flash(t);}
 function trick(){const n=Math.floor(Math.abs(S.spin)/5.6);let p=Math.floor(S.air*20);if(n)p+=n*150;if(p>=20){S.pts+=p;flash((n?n*360+'° ':'Sprung ')+'+'+p);}S.spin=0;S.air=0;}
 function gradS(x,z){const e=14,g=grad(x,z);return[(g[0]+(H(x+e,z)-H(x-e,z))/(2*e))/2,(g[1]+(H(x,z+e)-H(x,z-e))/(2*e))/2];}
 function step(dt){
- const both=K.L&&K.R;S.bt=both?(S.bt||0)+dt:0;let inp=both?0:(K.R?1:0)-(K.L?1:0);if(S.tapT>0){S.tapT-=dt;if(!inp)inp=S.tapDir;}const br=K.B?1:(K.Bt||0);
- {const rt=S.tapT>0?4:inp?(S.steer*inp>=0?1.7:6):3,dd=inp-S.steer;S.steer+=Math.max(-rt*dt,Math.min(rt*dt,dd));}
+ const both=K.L&&K.R;S.bt=both?(S.bt||0)+dt:0;let inp=both?0:(K.R?1:0)-(K.L?1:0);if(S.tapT>0){S.tapT-=dt;if(!inp)inp=S.tapDir*.6;}const br=K.B?1:(K.Bt||0);
+ {const rt=S.tapT>0?3:inp?(S.steer*inp>=0?1.3:6):3,dd=inp-S.steer;S.steer+=Math.max(-rt*dt,Math.min(rt*dt,dd));}
  const g=gradS(S.x,S.z),gm=Math.hypot(g[0],g[1]),cosT=1/Math.sqrt(1+gm*gm);
  let fx=Math.sin(S.h),fz=Math.cos(S.h),sp=Math.hypot(S.vx,S.vz);
  if(S.crash>0){
@@ -1296,10 +1296,10 @@ function step(dt){
   // Hangabtrieb
   const k=G*cosT*cosT;S.vx-=g[0]*k*dt;S.vz-=g[1]*k*dt;sp=Math.hypot(S.vx,S.vz);
   // Kurven: Querbeschleunigung begrenzt, bei Tempo weite Bögen, langsam enge
-  const se=Math.sign(S.steer)*Math.pow(Math.abs(S.steer),1.35),w=se*Math.min(3.4,17/Math.max(sp,5))*Math.min(1,sp/2.5);
+  const se=Math.sign(S.steer)*Math.pow(Math.abs(S.steer),1.35),w=se*Math.min(.6,7/Math.max(sp,8))*Math.min(1,sp/2.5);
   S.h-=w*dt;
-  if(S.tapT>0){S.tapRot+=Math.abs(w)*dt;if(S.tapRot>.7)S.tapT=0;}
-  if(gm>.12&&sp>3&&!(S.push>0)){const fl=Math.atan2(-g[0],-g[1]);let dd2=S.h-fl;dd2=Math.atan2(Math.sin(dd2),Math.cos(dd2));if(dd2>1.45)S.h=fl+1.45;else if(dd2<-1.45)S.h=fl-1.45;}
+  if(S.tapT>0){S.tapRot+=Math.abs(w)*dt;if(S.tapRot>.5)S.tapT=0;}
+  if(gm>.12&&sp>3&&!(S.push>0)){const fl=Math.atan2(-g[0],-g[1]);let dd2=S.h-fl;dd2=Math.atan2(Math.sin(dd2),Math.cos(dd2));if(dd2>1.2)S.h=fl+1.2;else if(dd2<-1.2)S.h=fl-1.2;}
   fx=Math.sin(S.h);fz=Math.cos(S.h);
   let vf=S.vx*fx+S.vz*fz,vl=-S.vx*fz+S.vz*fx;
   // Kantengriff, beim Bremsen rutscht der Ski seitlich
@@ -1355,7 +1355,7 @@ function fxDraw(sp){
 }
 function shade(){const sp=(k,v)=>{try{M.setPaintProperty('hillshade',k,v);}catch(e){}};sp('hillshade-exaggeration',1);sp('hillshade-shadow-color','#5a62ad');sp('hillshade-highlight-color','#fff2f6');sp('hillshade-accent-color','#9aa4dd');sp('hillshade-illumination-direction',120);
  try{M.setSky({'sky-color':'#8fa9b8','horizon-color':'#b4c4cc','fog-color':'#b4c4cc','sky-horizon-blend':.7,'horizon-fog-blend':.8,'fog-ground-blend':.7});}catch(e){}
- for(const l of M.getStyle().layers){if(l.type==='background'){try{M.setPaintProperty(l.id,'background-color','#dcd8ef');}catch(e){}}else if(l.source==='openmaptiles'&&l.type==='fill'&&!/water/.test(l.id+(l['source-layer']||'')))try{M.setPaintProperty(l.id,'fill-color',['match',['get','class'],['wood','forest'],'#d3d6ee','rock','#a9b4c2','#dcd8ef']);}catch(e){}}}
+ for(const l of M.getStyle().layers){if(l.type==='background'){try{M.setPaintProperty(l.id,'background-color','#d2cee8');}catch(e){}}else if(l.source==='openmaptiles'&&l.type==='fill'&&!/water/.test(l.id+(l['source-layer']||'')))try{M.setPaintProperty(l.id,'fill-color',['match',['get','class'],['wood','forest'],'#d3d6ee','rock','#a9b4c2','#d2cee8']);}catch(e){}}}
 function perf(on){
  try{
   pr=on?1.25:1.5;M.setPixelRatio(pr);if(on)shade();
@@ -1422,7 +1422,7 @@ cvs.addEventListener('pointerdown',e=>{const sd=e.clientX<innerWidth/2?-1:1,t=pe
  for(const o of ptr.values())if(o.s!==sd&&t-o.t<90&&!K.J){K.J=1;setTimeout(()=>{K.J=0;},160);}
  pole(sd);ptr.set(e.pointerId,{s:sd,y:e.clientY,t,dy:0});try{cvs.setPointerCapture(e.pointerId);}catch(_){}upd();e.preventDefault();});
 cvs.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(p){p.dy=e.clientY-p.y;upd();}});
-['pointerup','pointercancel'].forEach(t=>cvs.addEventListener(t,e=>{const p=ptr.get(e.pointerId);if(p&&e.type==='pointerup'&&performance.now()-p.t<220&&Math.abs(p.dy)<30&&ptr.size===1){S.tapDir=p.s;S.tapRot=0;S.tapT=.7;}ptr.delete(e.pointerId);upd();}));
+['pointerup','pointercancel'].forEach(t=>cvs.addEventListener(t,e=>{const p=ptr.get(e.pointerId);if(p&&e.type==='pointerup'&&performance.now()-p.t<220&&Math.abs(p.dy)<30&&ptr.size===1){S.tapDir=p.s;S.tapRot=0;S.tapT=1;}ptr.delete(e.pointerId);upd();}));
 const fe=document.documentElement,rfs=fe.requestFullscreen||fe.webkitRequestFullscreen;
 if(!rfs)$('fs').style.display='none';
 $('fs').onclick=async()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{await rfs.call(fe);try{await screen.orientation.lock('landscape');}catch(_){}}}catch(e){}};
@@ -1510,7 +1510,7 @@ function camUpdate(dt,snap){
  CI.alt=alt;CI.tx=tx;CI.tz=tz;CI.ty=ty;const dist=Math.hypot(dh,alt-ty),Hp=M.getContainer().clientHeight||400;
  M.jumpTo({center:toLL(tx,tz),bearing:Math.atan2(dx,-dz)*180/Math.PI,pitch:Math.max(0,Math.min(85,Math.atan2(dh,alt-ty)*180/Math.PI)),zoom:Math.log2(78271.5*Math.cos(C0[1]*Math.PI/180)*1.5*Hp/dist)});
 }
-let last=performance.now(),acc=0;const TS=3.0;
+let last=performance.now(),acc=0;const TS=2.7;
 function loop(now){
  requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(!run)return;
  fpsA+=dt;if(++fpsN===45){if(fpsA/45>.03&&pr>.7){pr=Math.max(.7,pr*.85);try{M.setPixelRatio(pr);}catch(e){}}fpsA=0;fpsN=0;}
@@ -1519,6 +1519,21 @@ function loop(now){
  for(const n of npcs){n.d+=n.v*dt*TS;if(n.d>n.L)n.d=0;}
  if(S.pts!==ptsShown){ptsShown=S.pts;$('nm').textContent=curName+' · '+S.pts+' Pkt';}
  sprayUpdate(dt*TS);trkUpdate();camUpdate(dt);
+}
+function mkShadow(){
+ try{
+  const st=30,nx=Math.ceil((X1-X0)/st)+1,nz=Math.ceil((Z1-Z0)/st)+1,G=new Float32Array(nx*nz),A=new Float32Array(nx*nz),sd=[.82,.57],ta=Math.tan(25*Math.PI/180);
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)G[j*nx+i]=H(X0+i*st,Z0+j*st);
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const h=G[j*nx+i];let sh=0;
+   for(let d=1;d<=60;d++){const ii=Math.round(i+sd[0]*d),jj=Math.round(j+sd[1]*d);if(ii<0||jj<0||ii>=nx||jj>=nz)break;if(G[jj*nx+ii]-h>d*st*ta){sh=1;break;}}
+   A[j*nx+i]=sh;}
+  for(let r=0;r<2;r++){const B=new Float32Array(nx*nz);for(let j=1;j<nz-1;j++)for(let i=1;i<nx-1;i++){let t=0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++)t+=A[(j+dj)*nx+i+di];B[j*nx+i]=t/9;}A.set(B);}
+  const c=document.createElement('canvas');c.width=nx;c.height=nz;const x=c.getContext('2d'),im=x.createImageData(nx,nz);
+  for(let k=0;k<nx*nz;k++){im.data[k*4]=60;im.data[k*4+1]=72;im.data[k*4+2]=170;im.data[k*4+3]=Math.min(255,A[k]*150);}
+  x.putImageData(im,0,0);
+  M.addSource('g-shimg',{type:'image',url:c.toDataURL(),coordinates:[[BB.w,BB.n],[BB.e,BB.n],[BB.e,BB.s],[BB.w,BB.s]]});
+  M.addLayer({id:'g-shimg',type:'raster',source:'g-shimg',paint:{'raster-opacity':1,'raster-fade-duration':0}},M.getLayer('g-track')?'g-track':undefined);
+ }catch(e){flash('Schatten: '+e.message);}
 }
 function addP3(){try{M.addSource('g-p3',{type:'geojson',data:{type:'FeatureCollection',features:[]}});M.addLayer({id:'g-p3',type:'fill-extrusion',source:'g-p3',paint:{'fill-extrusion-color':['get','c'],'fill-extrusion-base':['get','b'],'fill-extrusion-height':['get','h']}});}catch(e){}}
 function mkRocks(){
@@ -1539,6 +1554,7 @@ function mkSnow(){
   {const w=4,h=64,d=new Uint8Array(w*h*4);for(let y=0;y<h;y++){const l=((y>>1)&1)===0;for(let x=0;x<w;x++){const o=(y*w+x)*4;d[o]=l?255:115;d[o+1]=l?255:140;d[o+2]=l?255:198;d[o+3]=l?130:150;}}M.addImage('g-cord',{width:w,height:h,data:d});}
   const mw=m=>['interpolate',['exponential',2],['zoom'],14,m*16384/54400,22,m*4194304/54400],bf=M.getLayer('piste-casing')?'piste-casing':undefined;
   try{M.addLayer({id:'g-hs2',type:'hillshade',source:'g-dem',paint:{'hillshade-illumination-direction':315,'hillshade-exaggeration':.5,'hillshade-shadow-color':'#4b5ba5','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#b9c6ef'}},bf);}catch(e){}
+  try{M.addLayer({id:'g-hs3',type:'hillshade',source:'g-dem',paint:{'hillshade-illumination-direction':200,'hillshade-exaggeration':.45,'hillshade-shadow-color':'#5a62ad','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#c7cdf0'}},bf);}catch(e){}
   M.addSource('g-pl',{type:'geojson',data:{type:'FeatureCollection',features:PISTES2.map(w=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:w.p.map(q=>toLL(q[0],q[1]))}}))}});
   M.addLayer({id:'g-pband',type:'line',source:'g-pl',minzoom:15,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-opacity':.55,'line-width':mw(26)}},bf);
   M.addLayer({id:'g-cord',type:'line',source:'g-pl',minzoom:15,layout:{'line-cap':'butt','line-join':'round'},paint:{'line-pattern':'g-cord','line-width':mw(24),'line-opacity':.4}},bf);
@@ -1549,7 +1565,7 @@ function mkSnow(){
 }
 function setup(){
  M=mapInstance;M.keyboard.disable();M.setMaxPitch(85);M.resize();
- try{M.addSource('g-dem',{type:'raster-dem',url:'https://tiles.mapterhorn.com/tilejson.json',encoding:'terrarium',tileSize:512,maxzoom:12});M.setTerrain({source:'g-dem',exaggeration:EX});
+ try{M.addSource('g-dem',{type:'raster-dem',url:'https://tiles.mapterhorn.com/tilejson.json',encoding:'terrarium',tileSize:512,maxzoom:13});M.setTerrain({source:'g-dem',exaggeration:EX});
   const fs=(M.getStyle().layers.find(l=>l.type==='symbol')||{}).id;if(M.getLayer('hillshade'))M.removeLayer('hillshade');
   M.addLayer({id:'hillshade',type:'hillshade',source:'g-dem',paint:{'hillshade-exaggeration':1,'hillshade-shadow-color':'#5a62ad','hillshade-highlight-color':'#fff2f6','hillshade-accent-color':'#9aa4dd','hillshade-illumination-direction':120}},fs);
  }catch(e){flash('Gelände: '+e.message);}
@@ -1557,7 +1573,7 @@ function setup(){
  try{M.setFilter('g-poles',['!=',['get','h'],9]);}catch(e){}
  M.addSource('g-skier',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
  M.addLayer({id:'g-skier',type:'fill-extrusion',source:'g-skier',paint:{'fill-extrusion-color':['get','c'],'fill-extrusion-base':['get','b'],'fill-extrusion-height':['get','h'],'fill-extrusion-opacity':1}});
- mkPistes();mkSnow();mkRocks();addP3();M.on('click',onPick);
+ mkPistes();mkSnow();mkRocks();mkShadow();addP3();M.on('click',onPick);
  M.on('render',()=>{if(run)fxDraw(Math.hypot(S.vx,S.vz));});
  const home=()=>M.easeTo({center:[6.455,45.955],zoom:12.2,pitch:50,bearing:-20,duration:900});
  $('top').onclick=()=>{pl(1);run=false;$('touch').style.pointerEvents='none';fxx.clearRect(0,0,innerWidth,innerHeight);perf(0);showStart(PISTES2);home();};
