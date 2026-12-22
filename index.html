@@ -1238,23 +1238,24 @@ h1{margin:0 0 4px;font-size:26px;font-weight:800}
 #sl{left:max(14px,env(safe-area-inset-left))}#sr{right:max(14px,env(safe-area-inset-right))}
 #sl.on,#sr.on{background:rgba(200,56,90,.45)}#sl.br .kn,#sr.br .kn{background:#f0a030}
 #fx{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:none}
+#haze{position:fixed;inset:0;z-index:2;pointer-events:none;display:none;background:linear-gradient(to bottom,rgba(140,165,172,.92) 0%,rgba(140,165,172,.55) 14%,rgba(140,165,172,0) 38%),radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 58%,rgba(70,60,120,.38) 100%)}
 #pick{background:none!important;bottom:auto!important;pointer-events:none}
 #pbar{pointer-events:auto;background:rgba(255,255,255,.92)}
 </style>
 <div id="hud" class="box"><b id="sp">0</b> km/h · <span id="al">0</span> m · <span id="tm">0:00</span><br><small id="nm"></small></div>
-<div id="bar"><button id="rs" aria-label="Neustart">↺</button><button id="top">☰ Menü</button></div><button id="fs" aria-label="Vollbild">⛶</button><div id="hint" class="box">Joystick links/rechts halten: Kurve · beide gleichzeitig: springen · Joystick nach unten ziehen: bremsen · abwechselnd tippen: anschieben</div>
+<div id="bar"><button id="rs" aria-label="Neustart">↺</button><button id="top">☰ Menü</button></div><button id="fs" aria-label="Vollbild">⛶</button><div id="hint" class="box">Kurz tippen: Bogen · halten: Kurve · beide gleichzeitig: springen · Joystick nach unten ziehen: bremsen</div>
 <div id="msg" class="box"></div>
 <button class="cb" id="bJ">▲</button>
 <div id="pick"><div id="pbar"><button id="pback">← Zurück</button><span id="pinfo">Tippe auf die Karte, wo du starten willst.</span><button id="pgo" class="go" disabled>Hier starten</button></div></div>
 <div id="start"><div id="card"><h1>Le Grand-Bornand</h1><p id="st">Gelände wird geladen …</p><div id="list"></div></div></div>
-<div id="touch"></div><div id="sl"><i class="kn"></i></div><div id="sr"><i class="kn"></i></div><canvas id="fx"></canvas>
+<div id="touch"></div><div id="sl"><i class="kn"></i></div><div id="sr"><i class="kn"></i></div><div id="haze"></div><canvas id="fx"></canvas>
 <script id="gbgame">
 (()=>{
 const $=id=>document.getElementById(id),G=9.81,KX=77400,KY=111320,C0=[6.430,45.943],BB={w:6.36,e:6.55,s:45.90,n:46.01},EX=1.6,DIST=38;
 const X0=(BB.w-C0[0])*KX,X1=(BB.e-C0[0])*KX,Z0=-(BB.n-C0[1])*KY,Z1=-(BB.s-C0[1])*KY;
 const toXZ=(lo,la)=>[(lo-C0[0])*KX,-(la-C0[1])*KY],toLL=(x,z)=>[C0[0]+x/KX,C0[1]-z/KY];
 const st=t=>{$('st').textContent=t;};
-const ui=on=>{$('hud').style.display=on?'block':'none';$('bar').style.display=on?'flex':'none';$('bJ').style.display=on?'block':'none';$('sl').style.display=$('sr').style.display=$('fx').style.display=on?'block':'none';};
+const ui=on=>{$('hud').style.display=on?'block':'none';$('bar').style.display=on?'flex':'none';$('bJ').style.display=on?'block':'none';$('sl').style.display=$('sr').style.display=$('fx').style.display=$('haze').style.display=on?'block':'none';};
 const lenOf=p=>p.reduce((s,b,i)=>i?s+Math.hypot(b[0]-p[i-1][0],b[1]-p[i-1][1]):0,0);
 let HF,HW,HH,cpx,cpy,sc,HASP=false,mask=new Uint8Array(1),MW=1,MH=1,run=false,pmk=null,pickPt=null,lastRun=null,camH=0,M=null,picking=false,PISTES2=[],demOK=false;
 const S={x:0,y:0,z:0,vx:0,vz:0,vy:0,h:0,gr:true,steer:0,crash:0,jt:0,t0:0,pitch:0},tc=new Map(),K={};
@@ -1284,8 +1285,8 @@ function crash(t){S.spin=0;S.air=0;S.crash=1.6;S.vx*=.2;S.vz*=.2;flash(t);}
 function trick(){const n=Math.floor(Math.abs(S.spin)/5.6);let p=Math.floor(S.air*20);if(n)p+=n*150;if(p>=20){S.pts+=p;flash((n?n*360+'° ':'Sprung ')+'+'+p);}S.spin=0;S.air=0;}
 function gradS(x,z){const e=14,g=grad(x,z);return[(g[0]+(H(x+e,z)-H(x-e,z))/(2*e))/2,(g[1]+(H(x,z+e)-H(x,z-e))/(2*e))/2];}
 function step(dt){
- const both=K.L&&K.R;S.bt=both?(S.bt||0)+dt:0;const inp=both?0:(K.R?1:0)-(K.L?1:0),br=K.B?1:(K.Bt||0);
- {const rt=inp?(S.steer*inp>=0?1.7:6):5,dd=inp-S.steer;S.steer+=Math.max(-rt*dt,Math.min(rt*dt,dd));}
+ const both=K.L&&K.R;S.bt=both?(S.bt||0)+dt:0;let inp=both?0:(K.R?1:0)-(K.L?1:0);if(S.tapT>0){S.tapT-=dt;if(!inp)inp=S.tapDir;}const br=K.B?1:(K.Bt||0);
+ {const rt=S.tapT>0?4:inp?(S.steer*inp>=0?1.7:6):3,dd=inp-S.steer;S.steer+=Math.max(-rt*dt,Math.min(rt*dt,dd));}
  const g=gradS(S.x,S.z),gm=Math.hypot(g[0],g[1]),cosT=1/Math.sqrt(1+gm*gm);
  let fx=Math.sin(S.h),fz=Math.cos(S.h),sp=Math.hypot(S.vx,S.vz);
  if(S.crash>0){
@@ -1296,12 +1297,15 @@ function step(dt){
   const k=G*cosT*cosT;S.vx-=g[0]*k*dt;S.vz-=g[1]*k*dt;sp=Math.hypot(S.vx,S.vz);
   // Kurven: Querbeschleunigung begrenzt, bei Tempo weite Bögen, langsam enge
   const se=Math.sign(S.steer)*Math.pow(Math.abs(S.steer),1.35),w=se*Math.min(3.4,17/Math.max(sp,5))*Math.min(1,sp/2.5);
-  S.h-=w*dt;fx=Math.sin(S.h);fz=Math.cos(S.h);
+  S.h-=w*dt;
+  if(S.tapT>0){S.tapRot+=Math.abs(w)*dt;if(S.tapRot>.7)S.tapT=0;}
+  if(gm>.12&&sp>3&&!(S.push>0)){const fl=Math.atan2(-g[0],-g[1]);let dd2=S.h-fl;dd2=Math.atan2(Math.sin(dd2),Math.cos(dd2));if(dd2>1.45)S.h=fl+1.45;else if(dd2<-1.45)S.h=fl-1.45;}
+  fx=Math.sin(S.h);fz=Math.cos(S.h);
   let vf=S.vx*fx+S.vz*fz,vl=-S.vx*fz+S.vz*fx;
   // Kantengriff, beim Bremsen rutscht der Ski seitlich
   {const aM=(18-11*br)*cosT,rem=Math.min(Math.abs(vl)*(1-Math.exp(-(9-6.8*br)*dt)),aM*dt);vl-=Math.sign(vl)*rem;}
   // Reibung: Piste glatt, Tiefschnee zäh, Luftwiderstand, Kurvenbremse
-  const pis=!HASP||onPiste(S.x,S.z),dec=(pis?.04:.12)*G*cosT+.0052*vf*vf+(pis?0:.22*Math.abs(vf))+br*8+Math.abs(w)*.05*Math.abs(vf);
+  const pis=!HASP||onPiste(S.x,S.z),dec=(pis?.04:.075)*G*cosT+.0052*vf*vf+(pis?0:.07*Math.abs(vf))+br*8+Math.abs(w)*.02*Math.abs(vf);
   vf=vf>0?Math.max(0,vf-dec*dt):Math.min(0,vf+dec*dt);
   if(S.push>0){if(vf<9)vf+=Math.min(1,S.push)*1.6;S.push=0;}
   
@@ -1349,8 +1353,9 @@ function fxDraw(sp){
   for(let i=0;i<Math.floor(k*28);i++){const a=Math.random()*6.283,r0=R*(.45+Math.random()*.25),r1=r0+R*(.12+.25*k*Math.random());fxx.strokeStyle='rgba(255,255,255,'+(.12+.3*k*Math.random())+')';fxx.beginPath();fxx.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0);fxx.lineTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);fxx.stroke();}}
  skierDraw();
 }
-function shade(){const sp=(k,v)=>{try{M.setPaintProperty('hillshade',k,v);}catch(e){}};sp('hillshade-exaggeration',1);sp('hillshade-shadow-color','#3a4a8f');sp('hillshade-highlight-color','#fff4e6');sp('hillshade-accent-color','#8fa3dd');sp('hillshade-illumination-direction',120);
- for(const l of M.getStyle().layers){if(l.type==='background'){try{M.setPaintProperty(l.id,'background-color','#e6ecf8');}catch(e){}}else if(l.source==='openmaptiles'&&l.type==='fill'&&!/water/.test(l.id+(l['source-layer']||'')))try{M.setPaintProperty(l.id,'fill-color',['match',['get','class'],['wood','forest'],'#c3d3e8','rock','#a9b4c2','#e6ecf8']);}catch(e){}}}
+function shade(){const sp=(k,v)=>{try{M.setPaintProperty('hillshade',k,v);}catch(e){}};sp('hillshade-exaggeration',1);sp('hillshade-shadow-color','#5a62ad');sp('hillshade-highlight-color','#fff2f6');sp('hillshade-accent-color','#9aa4dd');sp('hillshade-illumination-direction',120);
+ try{M.setSky({'sky-color':'#8fa9b8','horizon-color':'#b4c4cc','fog-color':'#b4c4cc','sky-horizon-blend':.7,'horizon-fog-blend':.8,'fog-ground-blend':.7});}catch(e){}
+ for(const l of M.getStyle().layers){if(l.type==='background'){try{M.setPaintProperty(l.id,'background-color','#dcd8ef');}catch(e){}}else if(l.source==='openmaptiles'&&l.type==='fill'&&!/water/.test(l.id+(l['source-layer']||'')))try{M.setPaintProperty(l.id,'fill-color',['match',['get','class'],['wood','forest'],'#d3d6ee','rock','#a9b4c2','#dcd8ef']);}catch(e){}}}
 function perf(on){
  try{
   pr=on?1.25:1.5;M.setPixelRatio(pr);if(on)shade();
@@ -1372,7 +1377,7 @@ function mkPistes(){
 }
 function loadTrees(){tc.clear();try{(JSON.parse(localStorage.getItem('gb-trees2'))||[]).forEach((q,i)=>{if(i%3)return;const p=toXZ(q[0],q[1]),k=Math.floor(p[0]/20)+'_'+Math.floor(p[1]/20);(tc.get(k)||tc.set(k,[]).get(k)).push(p);});}catch(e){}}
 function begin(x,z,h,name){
- Object.assign(S,{x,z,h,y:H(x,z)+.1,vx:0,vz:0,vy:0,gr:true,steer:0,crash:0,jt:0,push:0,bt:0,spin:0,air:0,pts:0,t0:performance.now()});camH=h;loadTrees();trkReset();spr=[];pl(0);perf(1);npcInit();poleInit();
+ Object.assign(S,{x,z,h,y:H(x,z)+.1,vx:0,vz:0,vy:0,gr:true,steer:0,crash:0,jt:0,push:0,bt:0,spin:0,air:0,pts:0,tapT:0,tapRot:0,t0:performance.now()});camH=h;loadTrees();trkReset();spr=[];pl(0);perf(1);npcInit();poleInit();
  $('nm').textContent=name;curName=name;ptsShown=-1;$('start').style.display='none';$('pick').style.display='none';picking=false;if(pmk){pmk.remove();pmk=null;}pickPt=null;
  ui(1);run=true;$('touch').style.pointerEvents='auto';lastRun=[x,z,h,name];
  const hn=$('hint');hn.style.display='block';clearTimeout(begin.t);begin.t=setTimeout(()=>hn.style.display='none',7000);
@@ -1381,7 +1386,7 @@ function begin(x,z,h,name){
 const DN={novice:['Grün','#2a9d55'],easy:['Blau','#1e7fd6'],intermediate:['Rot','#d93c32'],advanced:['Schwarz','#20252c']},ORD={novice:0,easy:1,intermediate:2,advanced:3};
 function showStart(pistes,note){
  run=false;ui(0);$('hint').style.display='none';$('start').style.display='flex';
- st(note||'Wähle deine Abfahrt. Steuerung: linken oder rechten Joystick halten zum Lenken (je länger, desto enger), beide gleichzeitig drücken springt, einen Joystick nach unten ziehen bremst, abwechselnd tippen schiebt an. Handy quer halten.');
+ st(note||'Wähle deine Abfahrt. Steuerung: links oder rechts kurz tippen fährt einen Bogen, halten eine längere Kurve, beide gleichzeitig drücken springt, einen Joystick ganz nach unten ziehen bremst. Handy quer halten.');
  const gm=new Map();for(const w of pistes){if(!w.n)continue;let o=gm.get(w.n);if(!o){o={n:w.n,d:w.d,ws:[]};gm.set(w.n,o);}if(!o.d)o.d=w.d;o.ws.push(w);}
  const items=[...gm.values()].sort((a,b)=>(ORD[a.d]??4)-(ORD[b.d]??4)||a.n.localeCompare(b.n,'fr'));
  const box=$('list');box.innerHTML='';
@@ -1409,7 +1414,7 @@ for(const[id,k]of[['bJ','J']]){const b=$(id);
  b.addEventListener('pointerdown',e=>{K[k]=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();});
  ['pointerup','pointercancel'].forEach(t=>b.addEventListener(t,()=>{K[k]=0;b.classList.remove('on');}));}
 
-const ptr=new Map(),cvs=$('touch'),bz=p=>Math.max(0,Math.min(1,(p.dy-62)/34)),upd=()=>{
+const ptr=new Map(),cvs=$('touch'),bz=p=>Math.max(0,Math.min(1,(p.dy-40)/40)),upd=()=>{
  let l=0,r=0,b=0;for(const p of ptr.values()){if(p.s<0)l=1;else r=1;b=Math.max(b,bz(p));}K.L=l;K.R=r;K.Bt=b;
  for(const[id,sd]of[['sl',-1],['sr',1]]){let on=0,br=0,dy=0;for(const p of ptr.values())if(p.s===sd){on=1;dy=p.dy;br=bz(p)>0;}const el=$(id);el.classList.toggle('on',!!on);el.classList.toggle('br',!!br);el.firstChild.style.transform='translateY('+Math.max(-66,Math.min(66,dy))+'px)';}
 };
@@ -1417,7 +1422,7 @@ cvs.addEventListener('pointerdown',e=>{const sd=e.clientX<innerWidth/2?-1:1,t=pe
  for(const o of ptr.values())if(o.s!==sd&&t-o.t<90&&!K.J){K.J=1;setTimeout(()=>{K.J=0;},160);}
  pole(sd);ptr.set(e.pointerId,{s:sd,y:e.clientY,t,dy:0});try{cvs.setPointerCapture(e.pointerId);}catch(_){}upd();e.preventDefault();});
 cvs.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(p){p.dy=e.clientY-p.y;upd();}});
-['pointerup','pointercancel'].forEach(t=>cvs.addEventListener(t,e=>{ptr.delete(e.pointerId);upd();}));
+['pointerup','pointercancel'].forEach(t=>cvs.addEventListener(t,e=>{const p=ptr.get(e.pointerId);if(p&&e.type==='pointerup'&&performance.now()-p.t<220&&Math.abs(p.dy)<30&&ptr.size===1){S.tapDir=p.s;S.tapRot=0;S.tapT=.7;}ptr.delete(e.pointerId);upd();}));
 const fe=document.documentElement,rfs=fe.requestFullscreen||fe.webkitRequestFullscreen;
 if(!rfs)$('fs').style.display='none';
 $('fs').onclick=async()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{await rfs.call(fe);try{await screen.orientation.lock('landscape');}catch(_){}}}catch(e){}};
@@ -1456,7 +1461,8 @@ let poles=[];
 function poleInit(){poles=[];for(const w of PISTES2){if(!w.p.some(q=>Math.hypot(q[0]-S.x,q[1]-S.z)<800))continue;
  for(let i=1;i<w.p.length;i++){const a=w.p[i-1],b=w.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(!L)continue;const dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L;
   for(let d=15;d<L;d+=30)for(const e of[-1,1])poles.push([a[0]+dx*d-dz*e*13,a[1]+dz*d+dx*e*13]);}}
- poles=poles.slice(0,500);}
+ poles=poles.slice(0,500);
+ try{const fe=[];for(const q of poles)for(const[b,h,c]of[[0,2.2,'#e8b020'],[2.2,3.4,'#1b1f24']])fe.push({type:'Feature',properties:{b,h,c},geometry:{type:'Polygon',coordinates:[[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5],[-.5,-.5]].map(([u,v])=>toLL(q[0]+u,q[1]+v))]}});M.getSource('g-p3').setData({type:'FeatureCollection',features:fe});}catch(e){}}
 function poleDraw(x,Hh,ce){
  for(const q of poles){const dx=q[0]-cs.x,dz=q[1]-cs.z;if(dx*dx+dz*dz>48400)continue;
   const dist=Math.hypot(dx,dz,CI.alt-H(q[0],q[1])),F=M.project(toLL(q[0],q[1]));if(!isFinite(F.x)||F.x<-20||F.x>innerWidth+20||F.y<-20||F.y>innerHeight+20)continue;
@@ -1488,7 +1494,7 @@ function skierDraw(){
  const air=Math.max(0,S.y-gy),th=S.h-camH,c=Math.cos(th),s=Math.sin(th),sp=Math.hypot(S.vx,S.vz),cr=S.crash>0,tk=cr?0:Math.min(1,sp/25),ln=cr?0:S.steer*.22,q=cr?.4:1-.12*tk;
  const P=(a,b,h,up)=>{const aa=a+(up?(cr?.6:.15*tk):0),bb=b+(up?ln:0),fw=aa*c+bb*s,rt=-aa*s+bb*c,hh=(up?h*q:h)+air;return[F.x+rt*ppm,F.y-(fw*se+hh*ce)*ppm];};
  const cf=[Math.sin(camH),Math.cos(camH)],cr2=[-cf[1],cf[0]],sf=-.82*2*cf[0]-.57*2*cf[1],sr=-.82*2*cr2[0]-.57*2*cr2[1];
- x.fillStyle='rgba(70,90,150,.38)';x.beginPath();x.ellipse(F.x+sr*ppm0,F.y-sf*se*ppm0,1.6*ppm,.7*ppm*se,0,0,6.283);x.fill();poleDraw(x,Hh,ce);npcDraw(x,Hh,se,ce);
+ x.fillStyle='rgba(70,90,150,.38)';x.beginPath();x.ellipse(F.x+sr*ppm0,F.y-sf*se*ppm0,1.6*ppm,.7*ppm*se,0,0,6.283);x.fill();npcDraw(x,Hh,se,ce);
  const sq=[[-1,-1],[1,-1],[1,1],[-1,1]];
  for(const m of PARTS){const[a,b,l,w,b0,h1,col,up]=m,B=sq.map(([u,v])=>P(a+u*l/2,b+v*w/2,b0,up)),T=sq.map(([u,v])=>P(a+u*l/2,b+v*w/2,h1,up));
   for(let i=0;i<4;i++){const j=(i+1)%4;x.beginPath();x.moveTo(B[i][0],B[i][1]);x.lineTo(B[j][0],B[j][1]);x.lineTo(T[j][0],T[j][1]);x.lineTo(T[i][0],T[i][1]);x.closePath();x.fillStyle=col;x.fill();x.fillStyle='rgba(0,0,0,.2)';x.fill();}
@@ -1504,36 +1510,55 @@ function camUpdate(dt,snap){
  CI.alt=alt;CI.tx=tx;CI.tz=tz;CI.ty=ty;const dist=Math.hypot(dh,alt-ty),Hp=M.getContainer().clientHeight||400;
  M.jumpTo({center:toLL(tx,tz),bearing:Math.atan2(dx,-dz)*180/Math.PI,pitch:Math.max(0,Math.min(85,Math.atan2(dh,alt-ty)*180/Math.PI)),zoom:Math.log2(78271.5*Math.cos(C0[1]*Math.PI/180)*1.5*Hp/dist)});
 }
-let last=performance.now(),acc=0;const TS=1.5;
+let last=performance.now(),acc=0;const TS=3.0;
 function loop(now){
  requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(!run)return;
  fpsA+=dt;if(++fpsN===45){if(fpsA/45>.03&&pr>.7){pr=Math.max(.7,pr*.85);try{M.setPixelRatio(pr);}catch(e){}}fpsA=0;fpsN=0;}
- acc+=dt*TS;let n=0;while(acc>=1/120&&n<14){step(1/120);acc-=1/120;n++;}
+ acc+=dt*TS;let n=0;while(acc>=1/120&&n<26){step(1/120);acc-=1/120;n++;}
  $('sp').textContent=Math.round(Math.hypot(S.vx,S.vz)*3.6*TS);$('al').textContent=Math.round(S.y/EX);const s=Math.floor((performance.now()-S.t0)/1000);$('tm').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
  for(const n of npcs){n.d+=n.v*dt*TS;if(n.d>n.L)n.d=0;}
  if(S.pts!==ptsShown){ptsShown=S.pts;$('nm').textContent=curName+' · '+S.pts+' Pkt';}
- sprayUpdate(dt*TS);trkUpdate();camUpdate(dt);fxDraw(Math.hypot(S.vx,S.vz));
+ sprayUpdate(dt*TS);trkUpdate();camUpdate(dt);
+}
+function addP3(){try{M.addSource('g-p3',{type:'geojson',data:{type:'FeatureCollection',features:[]}});M.addLayer({id:'g-p3',type:'fill-extrusion',source:'g-p3',paint:{'fill-extrusion-color':['get','c'],'fill-extrusion-base':['get','b'],'fill-extrusion-height':['get','h']}});}catch(e){}}
+function mkRocks(){
+ try{
+  const st=36,e=18,feats=[],hs=(x,y)=>{const t=Math.sin(x*127.1+y*311.7)*43758.5453;return t-Math.floor(t);};
+  for(let z=Z0+40;z<Z1-40;z+=st){let run=null;
+   for(let x=X0+40;x<=X1-40;x+=st){
+    const gx=(H0(x+e,z)-H0(x-e,z))/(2*e),gz=(H0(x,z+e)-H0(x,z-e))/(2*e),rk=Math.hypot(gx,gz)>.8&&H0(x,z)>1050&&hs(x,z)>.15;
+    if(rk){if(!run)run=[x,x];else run[1]=x;}
+    if((!rk||x+st>X1-40)&&run){const a=toLL(run[0]-st/2,z-st/2),b=toLL(run[1]+st/2,z+st/2);feats.push({type:'Feature',properties:{c:((run[0]*7+z*3)|0)%2?'#6f5d5f':'#867371'},geometry:{type:'Polygon',coordinates:[[[a[0],a[1]],[b[0],a[1]],[b[0],b[1]],[a[0],b[1]],[a[0],a[1]]]]}});run=null;}
+   }}
+  M.addSource('g-rock',{type:'geojson',data:{type:'FeatureCollection',features:feats}});
+  M.addLayer({id:'g-rock',type:'fill',source:'g-rock',paint:{'fill-color':['get','c'],'fill-opacity':.95}},M.getLayer('g-track')?'g-track':undefined);
+ }catch(e){}
 }
 function mkSnow(){
  try{
   {const w=4,h=64,d=new Uint8Array(w*h*4);for(let y=0;y<h;y++){const l=((y>>1)&1)===0;for(let x=0;x<w;x++){const o=(y*w+x)*4;d[o]=l?255:115;d[o+1]=l?255:140;d[o+2]=l?255:198;d[o+3]=l?130:150;}}M.addImage('g-cord',{width:w,height:h,data:d});}
   const mw=m=>['interpolate',['exponential',2],['zoom'],14,m*16384/54400,22,m*4194304/54400],bf=M.getLayer('piste-casing')?'piste-casing':undefined;
-  try{M.addLayer({id:'g-hs2',type:'hillshade',source:'terrain-shade',paint:{'hillshade-illumination-direction':315,'hillshade-exaggeration':.7,'hillshade-shadow-color':'#4b5ba5','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#b9c6ef'}},bf);}catch(e){}
+  try{M.addLayer({id:'g-hs2',type:'hillshade',source:'g-dem',paint:{'hillshade-illumination-direction':315,'hillshade-exaggeration':.5,'hillshade-shadow-color':'#4b5ba5','hillshade-highlight-color':'#ffffff','hillshade-accent-color':'#b9c6ef'}},bf);}catch(e){}
   M.addSource('g-pl',{type:'geojson',data:{type:'FeatureCollection',features:PISTES2.map(w=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:w.p.map(q=>toLL(q[0],q[1]))}}))}});
   M.addLayer({id:'g-pband',type:'line',source:'g-pl',minzoom:15,layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ffffff','line-opacity':.55,'line-width':mw(26)}},bf);
-  M.addLayer({id:'g-cord',type:'line',source:'g-pl',minzoom:15,layout:{'line-cap':'butt','line-join':'round'},paint:{'line-pattern':'g-cord','line-width':mw(24),'line-opacity':.95}},bf);
+  M.addLayer({id:'g-cord',type:'line',source:'g-pl',minzoom:15,layout:{'line-cap':'butt','line-join':'round'},paint:{'line-pattern':'g-cord','line-width':mw(24),'line-opacity':.4}},bf);
   M.addSource('g-track',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
   M.addLayer({id:'g-track',type:'line',source:'g-track',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#5d78a0','line-opacity':.5,'line-width':mw(.5)}},bf);
   M.addSource('g-spray',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
  }catch(e){flash('Boden: '+e.message);}
 }
 function setup(){
- M=mapInstance;M.keyboard.disable();M.setMaxPitch(85);M.resize();try{M.setTerrain({source:'terrain',exaggeration:EX});}catch(e){}
+ M=mapInstance;M.keyboard.disable();M.setMaxPitch(85);M.resize();
+ try{M.addSource('g-dem',{type:'raster-dem',url:'https://tiles.mapterhorn.com/tilejson.json',encoding:'terrarium',tileSize:512,maxzoom:12});M.setTerrain({source:'g-dem',exaggeration:EX});
+  const fs=(M.getStyle().layers.find(l=>l.type==='symbol')||{}).id;if(M.getLayer('hillshade'))M.removeLayer('hillshade');
+  M.addLayer({id:'hillshade',type:'hillshade',source:'g-dem',paint:{'hillshade-exaggeration':1,'hillshade-shadow-color':'#5a62ad','hillshade-highlight-color':'#fff2f6','hillshade-accent-color':'#9aa4dd','hillshade-illumination-direction':120}},fs);
+ }catch(e){flash('Gelände: '+e.message);}
  {const im=M.isMoving.bind(M);M.isMoving=()=>run||im();}
  try{M.setFilter('g-poles',['!=',['get','h'],9]);}catch(e){}
  M.addSource('g-skier',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
  M.addLayer({id:'g-skier',type:'fill-extrusion',source:'g-skier',paint:{'fill-extrusion-color':['get','c'],'fill-extrusion-base':['get','b'],'fill-extrusion-height':['get','h'],'fill-extrusion-opacity':1}});
- mkPistes();mkSnow();M.on('click',onPick);
+ mkPistes();mkSnow();mkRocks();addP3();M.on('click',onPick);
+ M.on('render',()=>{if(run)fxDraw(Math.hypot(S.vx,S.vz));});
  const home=()=>M.easeTo({center:[6.455,45.955],zoom:12.2,pitch:50,bearing:-20,duration:900});
  $('top').onclick=()=>{pl(1);run=false;$('touch').style.pointerEvents='none';fxx.clearRect(0,0,innerWidth,innerHeight);perf(0);showStart(PISTES2);home();};
  addEventListener('resize',()=>M.resize());document.addEventListener('fullscreenchange',()=>setTimeout(()=>M.resize(),200));
