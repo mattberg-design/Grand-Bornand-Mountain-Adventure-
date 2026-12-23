@@ -1238,6 +1238,7 @@ h1{margin:0 0 4px;font-size:26px;font-weight:800}
 #sl{left:max(14px,env(safe-area-inset-left))}#sr{right:max(14px,env(safe-area-inset-right))}
 #sl.on,#sr.on{background:rgba(200,56,90,.45)}#sl.br .kn,#sr.br .kn{background:#f0a030}
 #fx{position:fixed;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;display:none}
+#lfast{position:fixed;right:max(110px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));z-index:6;display:none;padding:12px 16px;border:0;border-radius:14px;background:#c8385a;color:#fff;font:700 15px system-ui}
 #lbtn{position:fixed;left:50%;bottom:max(96px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;display:none;padding:12px 18px;border:0;border-radius:14px;background:#0a5c8f;color:#fff;font:700 15px system-ui}
 #haze{position:fixed;inset:0;z-index:2;pointer-events:none;display:none;background:linear-gradient(to bottom,rgba(140,165,172,.92) 0%,rgba(140,165,172,.55) 14%,rgba(140,165,172,0) 38%),radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 58%,rgba(70,60,120,.38) 100%)}
 #pick{background:none!important;bottom:auto!important;pointer-events:none}
@@ -1249,7 +1250,7 @@ h1{margin:0 0 4px;font-size:26px;font-weight:800}
 <button class="cb" id="bJ">▲</button>
 <div id="pick"><div id="pbar"><button id="pback">← Zurück</button><span id="pinfo">Tippe auf die Karte, wo du starten willst.</span><button id="pgo" class="go" disabled>Hier starten</button></div></div>
 <div id="start"><div id="card"><h1>Le Grand-Bornand</h1><p id="st">Gelände wird geladen …</p><div id="list"></div></div></div>
-<div id="touch"></div><div id="sl"><i class="kn"></i></div><div id="sr"><i class="kn"></i></div><button id="lbtn"></button><div id="haze"></div><canvas id="fx"></canvas>
+<div id="touch"></div><div id="sl"><i class="kn"></i></div><div id="sr"><i class="kn"></i></div><button id="lbtn"></button><button id="lfast"></button><div id="haze"></div><canvas id="fx"></canvas>
 <script id="gbgame">
 (()=>{
 const $=id=>document.getElementById(id),G=9.81,KX=77400,KY=111320,C0=[6.430,45.943],BB={w:6.36,e:6.55,s:45.90,n:46.01},EX=1.3,DIST=38;
@@ -1322,13 +1323,13 @@ function step(dt){if(S.lift)return;
  const was=S.gr;S.vy-=G*dt;S.y+=S.vy*dt;const gh=H(S.x,S.z);
  if(S.y<=gh){
   const g2=gradS(S.x,S.z),N=Math.sqrt(1+g2[0]*g2[0]+g2[1]*g2[1]);
-  if(!was){
+  if(!was&&S.air>.3){
    const imp=-(S.vy-g2[0]*S.vx-g2[1]*S.vz)/N,spn=Math.hypot(S.vx,S.vz),al=spn>6?(S.vx*Math.sin(S.h)+S.vz*Math.cos(S.h))/spn:1;
-   if(!S.crash&&(imp>13||al<.55))crash(imp>13?'Zu hart gelandet!':'Schräg gelandet!');
+   if(!S.crash&&(imp>13||al<.15))crash(imp>13?'Zu hart gelandet!':'Schräg gelandet!');
    else{const l=1-Math.min(.25,Math.max(0,imp-4)*.02);S.vx*=l;S.vz*=l;trick();}
   }
-  S.y=gh;S.vy=g2[0]*S.vx+g2[1]*S.vz;S.gr=true;
- }else S.gr=S.y-gh<.06;
+  S.y=gh;S.vy=g2[0]*S.vx+g2[1]*S.vz;S.gr=true;if(!was){S.air=0;S.spin=0;}
+ }else if(S.y-gh<.3&&S.vy<=1){const g3=gradS(S.x,S.z);S.y=gh;S.vy=g3[0]*S.vx+g3[1]*S.vz;S.gr=true;}else S.gr=false;
  if(!S.crash&&S.y<gh+3&&Math.hypot(S.vx,S.vz)>2){const ci=Math.floor(S.x/20),cj=Math.floor(S.z/20);
   for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){const a=tc.get(i+'_'+j);if(a)for(const t of a){const d=Math.hypot(S.x-t[0],S.z-t[1]);if(d<1.8){const u=d||1;S.x=t[0]+(S.x-t[0])/u*3;S.z=t[1]+(S.z-t[1])/u*3;crash('Baum!');}}}}
 }
@@ -1379,7 +1380,7 @@ function mkPistes(){
 }
 function loadTrees(){tc.clear();try{(JSON.parse(localStorage.getItem('gb-trees2'))||[]).forEach((q,i)=>{if(i%3)return;const p=toXZ(q[0],q[1]),k=Math.floor(p[0]/20)+'_'+Math.floor(p[1]/20);(tc.get(k)||tc.set(k,[]).get(k)).push(p);});}catch(e){}}
 function begin(x,z,h,name){
- Object.assign(S,{x,z,h,y:H(x,z)+.1,vx:0,vz:0,vy:0,gr:true,steer:0,crash:0,jt:0,push:0,bt:0,spin:0,air:0,pts:0,tapT:0,tapRot:0,lift:null,t0:performance.now()});camH=h;treeC=null;treeUpdate();trkReset();hideLift();spr=[];pl(0);perf(1);npcInit();poleInit();
+ Object.assign(S,{x,z,h,y:H(x,z)+.1,vx:0,vz:0,vy:0,gr:true,steer:0,crash:0,jt:0,push:0,bt:0,spin:0,air:0,pts:0,tapT:0,tapRot:0,lift:null,t0:performance.now()});camH=h;treeC=null;treeUpdate();trkReset();hideLift();lfBtn(0);spr=[];pl(0);perf(1);npcInit();poleInit();
  $('nm').textContent=name;curName=name;ptsShown=-1;$('start').style.display='none';$('pick').style.display='none';picking=false;if(pmk){pmk.remove();pmk=null;}pickPt=null;
  ui(1);run=true;$('touch').style.pointerEvents='auto';lastRun=[x,z,h,name];
  const hn=$('hint');hn.style.display='block';clearTimeout(begin.t);begin.t=setTimeout(()=>hn.style.display='none',7000);
@@ -1416,15 +1417,15 @@ for(const[id,k]of[['bJ','J']]){const b=$(id);
  b.addEventListener('pointerdown',e=>{K[k]=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();});
  ['pointerup','pointercancel'].forEach(t=>b.addEventListener(t,()=>{K[k]=0;b.classList.remove('on');}));}
 
-const ptr=new Map(),cvs=$('touch'),bz=p=>Math.max(0,Math.min(1,(p.dy-28)/36)),upd=()=>{
+const ptr=new Map(),cvs=$('touch'),bz=p=>Math.max(0,Math.min(1,(p.dy-42)/36)),upd=()=>{
  let l=0,r=0,b=0;for(const p of ptr.values()){if(p.s<0)l=1;else r=1;b=Math.max(b,bz(p));}K.L=l;K.R=r;K.Bt=b;
  for(const[id,sd]of[['sl',-1],['sr',1]]){let on=0,br=0,dy=0;for(const p of ptr.values())if(p.s===sd){on=1;dy=p.dy;br=bz(p)>0;}const el=$(id);el.classList.toggle('on',!!on);el.classList.toggle('br',!!br);el.firstChild.style.transform='translateY('+Math.max(-66,Math.min(66,dy))+'px)';}
 };
-cvs.addEventListener('pointerdown',e=>{const sd=e.clientX<innerWidth/2?-1:1,t=performance.now();
+cvs.addEventListener('pointerdown',e=>{if(S.lift){orbP.set(e.pointerId,[e.clientX,e.clientY]);try{cvs.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();return;}const sd=e.clientX<innerWidth/2?-1:1,t=performance.now();
  for(const o of ptr.values())if(o.s!==sd&&t-o.t<90&&!K.J){K.J=1;setTimeout(()=>{K.J=0;},160);}
  pole(sd);ptr.set(e.pointerId,{s:sd,y:e.clientY,t,dy:0});try{cvs.setPointerCapture(e.pointerId);}catch(_){}upd();e.preventDefault();});
-cvs.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(p){p.dy=e.clientY-p.y;upd();}});
-['pointerup','pointercancel'].forEach(t=>cvs.addEventListener(t,e=>{const p=ptr.get(e.pointerId);if(p&&e.type==='pointerup'&&performance.now()-p.t<220&&Math.abs(p.dy)<30&&ptr.size===1){S.tapDir=p.s;S.tapRot=0;S.tapT=1;}ptr.delete(e.pointerId);upd();}));
+cvs.addEventListener('pointermove',e=>{const o=orbP.get(e.pointerId);if(o){orb.yaw+=(e.clientX-o[0])*.008;orb.up=Math.max(8,Math.min(130,orb.up-(e.clientY-o[1])*.25));orbP.set(e.pointerId,[e.clientX,e.clientY]);return;}const p=ptr.get(e.pointerId);if(p){p.dy=e.clientY-p.y;upd();}});
+['pointerup','pointercancel'].forEach(t=>cvs.addEventListener(t,e=>{orbP.delete(e.pointerId);const p=ptr.get(e.pointerId);if(p&&e.type==='pointerup'&&performance.now()-p.t<220&&Math.abs(p.dy)<30&&ptr.size===1){S.tapDir=p.s;S.tapRot=0;S.tapT=1;}ptr.delete(e.pointerId);upd();}));
 const fe=document.documentElement,rfs=fe.requestFullscreen||fe.webkitRequestFullscreen;
 if(!rfs)$('fs').style.display='none';
 $('fs').onclick=async()=>{try{if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{await rfs.call(fe);try{await screen.orientation.lock('landscape');}catch(_){}}}catch(e){}};
@@ -1506,10 +1507,10 @@ function skierDraw(){
 }
 const cs={x:0,z:0,a:0},CI={alt:0,tx:0,tz:0,ty:0};
 function camUpdate(dt,snap){
- const d=((S.h-camH+Math.PI*3)%(Math.PI*2))-Math.PI;camH+=d*Math.min(1,dt*2.5);
- const sp=Math.hypot(S.vx,S.vz),fx=Math.sin(camH),fz=Math.cos(camH),back=51+Math.min(14,sp*.38),up=56+Math.min(10,sp*.34),bx=S.x-fx*back,bz=S.z-fz*back,ta=Math.max(S.y+up,H(bx,bz)+19),k=snap?1:Math.min(1,dt*7);
+ if(S.lift){camH=S.h+orb.yaw;}else{const d=((S.h-camH+Math.PI*3)%(Math.PI*2))-Math.PI;camH+=d*Math.min(1,dt*2.5);}
+ const sp=Math.hypot(S.vx,S.vz),fx=Math.sin(camH),fz=Math.cos(camH),back=S.lift?orb.dist:51+Math.min(14,sp*.38),up=S.lift?orb.up:56+Math.min(10,sp*.34),bx=S.x-fx*back,bz=S.z-fz*back,ta=Math.max(S.y+up,H(bx,bz)+19),k=snap?1:Math.min(1,dt*7);
  cs.x+=(bx-cs.x)*k;cs.z+=(bz-cs.z)*k;cs.a+=(ta-cs.a)*k;
- const alt=Math.max(cs.a,H(cs.x,cs.z)+15),tx=S.x+fx*17,tz=S.z+fz*17,ty=H(tx,tz)+2,dx=tx-cs.x,dz=tz-cs.z,dh=Math.hypot(dx,dz);
+ const alt=Math.max(cs.a,H(cs.x,cs.z)+15),tx=S.x+fx*(S.lift?0:17),tz=S.z+fz*(S.lift?0:17),ty=S.lift?S.y:H(tx,tz)+2,dx=tx-cs.x,dz=tz-cs.z,dh=Math.hypot(dx,dz);
  CI.alt=alt;CI.tx=tx;CI.tz=tz;CI.ty=ty;const dist=Math.hypot(dh,alt-ty),Hp=M.getContainer().clientHeight||400;
  M.jumpTo({center:toLL(tx,tz),bearing:Math.atan2(dx,-dz)*180/Math.PI,pitch:Math.max(0,Math.min(85,Math.atan2(dh,alt-ty)*180/Math.PI)),zoom:Math.log2(78271.5*Math.cos(C0[1]*Math.PI/180)*1.5*Hp/dist)});
 }
@@ -1540,6 +1541,8 @@ function mkShadow(){
  }catch(e){flash('Schatten: '+e.message);}
 }
 let treeC=null,LIFTS=[],liftN=-1,chT=0;
+const orb={yaw:0,dist:46,up:36},orbP=new Map(),LS=[1,4,12,40];let LSI=1;
+function lfBtn(on){const b=$('lfast');b.style.display=on?'block':'none';b.textContent='⏩ ×'+LS[LSI];b.onclick=()=>{LSI=(LSI+1)%LS.length;b.textContent='⏩ ×'+LS[LSI];};}
 function treeUpdate(){
  if(treeC&&Math.hypot(S.x-treeC[0],S.z-treeC[1])<80)return;treeC=[S.x,S.z];tc.clear();
  const fe=[],hs=(a,b)=>{const t=Math.sin(a*127.1+b*311.7)*43758.5453;return t-Math.floor(t);},GC=['#1f4d3a','#285c45','#2f6a4f'];
@@ -1582,10 +1585,10 @@ function liftNear(){
  let best=null,bd=40;for(const w of LIFTS){const d=Math.hypot(w.p[0][0]-S.x,w.p[0][1]-S.z);if(d<bd){bd=d;best=w;}}
  const b=$('lbtn');if(best){b.style.display='block';b.textContent='🚡 '+best.n+' nehmen';b.onclick=()=>rideStart(best);}else b.style.display='none';
 }
-function rideStart(w){S.lift={w,d:0};S.vx=S.vz=S.vy=0;S.gr=false;S.crash=0;hideLift();flash(w.n);}
+function rideStart(w){S.lift={w,d:0};S.vx=S.vz=S.vy=0;S.gr=false;S.crash=0;hideLift();LSI=1;orb.yaw=0;orb.dist=46;orb.up=36;lfBtn(1);flash(w.n+' · Ziehen: Ansicht drehen');}
 function liftStep(dt){
- const L=S.lift,w=L.w;L.d+=(w.drag?14:22)*dt;const q=liftPos(w,L.d);S.x=q[0];S.z=q[1];S.h=Math.atan2(q[2],q[3]);S.y=H(S.x,S.z)+(w.drag?.6:7);S.vy=0;
- if(L.d>=w.L){const g=gradS(S.x,S.z);if(Math.hypot(g[0],g[1])>.05)S.h=Math.atan2(-g[0],-g[1]);S.lift=null;S.y=H(S.x,S.z)+.3;S.vx=Math.sin(S.h)*1.5;S.vz=Math.cos(S.h)*1.5;S.gr=false;flash('Oben angekommen');}
+ const L=S.lift,w=L.w;L.d+=(w.drag?14:22)*LS[LSI]*dt;const q=liftPos(w,L.d);S.x=q[0];S.z=q[1];S.h=Math.atan2(q[2],q[3]);S.y=H(S.x,S.z)+(w.drag?.6:7);S.vy=0;
+ if(L.d>=w.L){const g=gradS(S.x,S.z);if(Math.hypot(g[0],g[1])>.05)S.h=Math.atan2(-g[0],-g[1]);S.lift=null;S.y=H(S.x,S.z)+.3;S.vx=Math.sin(S.h)*1.5;S.vz=Math.cos(S.h)*1.5;S.gr=false;lfBtn(0);orb.yaw=0;flash('Oben angekommen');}
 }
 function addP3(){
  try{
@@ -1622,7 +1625,7 @@ function mkSnow(){
 }
 function setup(){
  M=mapInstance;M.keyboard.disable();M.setMaxPitch(85);M.resize();
- try{M.addSource('g-dem',{type:'raster-dem',url:'https://tiles.mapterhorn.com/tilejson.json',encoding:'terrarium',tileSize:512,maxzoom:13});M.setTerrain({source:'g-dem',exaggeration:EX});
+ try{M.addSource('g-dem',{type:'raster-dem',url:'https://tiles.mapterhorn.com/tilejson.json',encoding:'terrarium',tileSize:512,maxzoom:12});M.setTerrain({source:'g-dem',exaggeration:EX});
   const fs=(M.getStyle().layers.find(l=>l.type==='symbol')||{}).id;if(M.getLayer('hillshade'))M.removeLayer('hillshade');
   M.addLayer({id:'hillshade',type:'hillshade',source:'g-dem',paint:{'hillshade-exaggeration':1,'hillshade-shadow-color':'#5a62ad','hillshade-highlight-color':'#fff2f6','hillshade-accent-color':'#9aa4dd','hillshade-illumination-direction':120}},fs);
  }catch(e){flash('Gelände: '+e.message);}
@@ -1633,7 +1636,7 @@ function setup(){
  mkPistes();mkSnow();mkRocks();mkShadow();addP3();M.on('click',onPick);
  M.on('render',()=>{if(run)fxDraw(Math.hypot(S.vx,S.vz));});
  const home=()=>M.easeTo({center:[6.455,45.955],zoom:12.2,pitch:50,bearing:-20,duration:900});
- $('top').onclick=()=>{pl(1);run=false;$('touch').style.pointerEvents='none';fxx.clearRect(0,0,innerWidth,innerHeight);perf(0);showStart(PISTES2);home();};
+ $('top').onclick=()=>{S.lift=null;lfBtn(0);hideLift();pl(1);run=false;$('touch').style.pointerEvents='none';fxx.clearRect(0,0,innerWidth,innerHeight);perf(0);showStart(PISTES2);home();};
  addEventListener('resize',()=>M.resize());document.addEventListener('fullscreenchange',()=>setTimeout(()=>M.resize(),200));
  showStart(PISTES2,PISTES2.length?'':'Pistendaten nicht erreichbar, nur Freeride möglich.');home();requestAnimationFrame(loop);
 }
