@@ -74,14 +74,14 @@ h1{margin:0 0 4px;font-size:26px;font-weight:800}
   const card=document.getElementById('card');card.innerHTML='<h1>Spiel nicht verfügbar</h1><p>Die 3D-Bibliothek konnte nicht geladen werden. Bitte prüfe deine Internetverbindung und lade die Seite erneut.</p><button class="pb go" onclick="location.reload()">Neu laden</button>';
   return;
  }
-const $=id=>document.getElementById(id),G=10.05,KX=77400,KY=111320,C0=[6.430,45.943],BB={w:6.36,e:6.55,s:45.90,n:46.01};
+const $=id=>document.getElementById(id),G=11.2,KX=77400,KY=111320,C0=[6.430,45.943],BB={w:6.36,e:6.55,s:45.90,n:46.01};
 const X0=(BB.w-C0[0])*KX,X1=(BB.e-C0[0])*KX,Z0=-(BB.n-C0[1])*KY,Z1=-(BB.s-C0[1])*KY;
 const toXZ=(lo,la)=>[(lo-C0[0])*KX,-(la-C0[1])*KY];
 const rnd=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),st=t=>{$('st').textContent=t;};
 const ui=on=>{for(const id of['hud','bar','bJ','sl','sr','fx','haze'])$(id).style.display=on?(id==='bar'?'flex':'block'):'none';};
 let HF,HW,HH,cpx,cpy,sc,HASP=false,mask=new Uint8Array(1),MW=1,MH=1,R,scene,camera,sk,run=false,camH=0,lastRun=null,pr=Math.min(devicePixelRatio||1,1.5);
-const S={x:0,y:0,z:0,vx:0,vz:0,vy:0,h:0,gr:true,steer:0,crash:0,jt:0,t0:0,push:0,tapT:0,tapDir:0,tapRot:0,air:0,pts:0,lift:null,pitch:0},K={},tc=new Map(),orb={yaw:0,dist:42,up:22},LS=[1,4,12,40];let LSI=1;
+const S={x:0,y:0,z:0,vx:0,vz:0,vy:0,h:0,gr:true,steer:0,turn:0,crash:0,jt:0,t0:0,push:0,tapT:0,tapDir:0,tapRot:0,air:0,pts:0,lift:null,pitch:0},K={},tc=new Map(),orb={yaw:0,dist:42,up:22},LS=[1,4,12,40];let LSI=1;
 /* ---------- Höhenmodell (Mapterhorn, wie im Dashboard) ---------- */
 async function loadDEM(){
  let tpl='https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
@@ -96,7 +96,7 @@ async function loadDEM(){
  for(let i=0;i<W*Hh;i++)HF[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;
  HW=W;HH=Hh;cpx=(tx(C0[0])-xa)*T;cpy=(ty(C0[1])-ya)*T;sc=T*n/(2*Math.PI*6378137*Math.cos(C0[1]*Math.PI/180));
 }
-function H(x,z){let u=cpx+x*sc,v=cpy+z*sc;u=Math.max(0,Math.min(HW-1.01,u));v=Math.max(0,Math.min(HH-1.01,v));const i=u|0,j=v|0,a=u-i,b=v-j,k=j*HW+i,base=(HF[k]*(1-a)+HF[k+1]*a)*(1-b)+(HF[k+HW]*(1-a)+HF[k+HW+1]*a)*b;const rough=1.35*Math.sin(x*.071+z*.035)*Math.cos(z*.063-x*.027)+.8*Math.sin(x*.19+z*.13)*Math.sin(z*.16-x*.11);return base+rough*(HASP&&!onPiste(x,z)?1:.28);}
+function H(x,z){let u=cpx+x*sc,v=cpy+z*sc;u=Math.max(0,Math.min(HW-1.01,u));v=Math.max(0,Math.min(HH-1.01,v));const i=u|0,j=v|0,a=u-i,b=v-j,k=j*HW+i,base=(HF[k]*(1-a)+HF[k+1]*a)*(1-b)+(HF[k+HW]*(1-a)+HF[k+HW+1]*a)*b;const rough=2.7*Math.sin(x*.052+z*.027)*Math.cos(z*.047-x*.021)+1.55*Math.sin(x*.13+z*.09)*Math.sin(z*.115-x*.08);return base+rough;}
 function grad(x,z){const e=6;return[(H(x+e,z)-H(x-e,z))/(2*e),(H(x,z+e)-H(x,z-e))/(2*e)];}
 
 
@@ -154,7 +154,7 @@ function build(pistes){
  const rs=()=>{R.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();};rs();addEventListener('resize',rs);
  mkMask(pistes);
  // Gelände: Licht und Schatten sind eingebacken
- const SP=22,nx=Math.ceil((X1-X0)/SP),nz=Math.ceil((Z1-Z0)/SP),W=nx+1,N=W*(nz+1),Gh=new Float32Array(N),A=new Float32Array(N);
+ const SP=26,nx=Math.ceil((X1-X0)/SP),nz=Math.ceil((Z1-Z0)/SP),W=nx+1,N=W*(nz+1),Gh=new Float32Array(N),A=new Float32Array(N);
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++)Gh[j*W+i]=H(X0+i*SP,Z0+j*SP);
  const ta=Math.tan(26*Math.PI/180)*SP*1.4142;
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const h=Gh[j*W+i];let sh=0;for(let d=1;d<=60;d++){const ii=i+d,jj=j+d;if(ii>nx||jj>nz)break;if(Gh[jj*W+ii]-h>d*ta){sh=1;break;}}A[j*W+i]=sh;}
@@ -278,22 +278,23 @@ function liftStep(dt){
 /* ---------- Fahrphysik ---------- */
 function step(dt){
  const both=K.L&&K.R;let inp=both?0:(K.R?1:0)-(K.L?1:0);
+ S.turn=inp;
  const rt=inp?(S.steer*inp>=0?4:9):6;S.steer+=clamp(inp-S.steer,-rt*dt,rt*dt);
  const br=K.B?1:(K.Bt||0),g=gradS(S.x,S.z),gm=Math.hypot(g[0],g[1]),cosT=1/Math.sqrt(1+gm*gm);let sp=Math.hypot(S.vx,S.vz);
  if(S.crash>0){S.crash-=dt;const d=Math.exp(-3*dt);S.vx*=d;S.vz*=d;if(S.crash<=0)S.h=Math.atan2(-g[0],-g[1]);}
  else if(S.gr){
   const k=G*cosT*cosT;S.vx-=g[0]*k*dt;S.vz-=g[1]*k*dt;sp=Math.hypot(S.vx,S.vz);
-  const om=Math.max(.7,1.65-.022*sp)*Math.min(1,sp/3),w=Math.sign(inp)*Math.pow(Math.abs(inp),1.2)*om;
+  const om=Math.max(1.15,2.55-.018*sp)*Math.min(1,sp/3),w=Math.sign(inp)*Math.pow(Math.abs(inp),1.05)*om;
   S.h-=w*dt;
   if(gm>.12&&sp>3&&!(S.push>0)){const fl=Math.atan2(-g[0],-g[1]);let d2=S.h-fl;d2=Math.atan2(Math.sin(d2),Math.cos(d2));if(d2>1.6)S.h=fl+1.6;else if(d2<-1.6)S.h=fl-1.6;}
   const fx=Math.sin(S.h),fz=Math.cos(S.h);let vf=S.vx*fx+S.vz*fz,vl=-S.vx*fz+S.vz*fx;
   {const aM=(16-12*br)*cosT,rem=Math.min(Math.abs(vl)*(1-Math.exp(-(8-5.5*br)*dt)),aM*dt);vl-=Math.sign(vl)*rem;}
   vl+=clamp(w*Math.max(0,vf)*.2,-8,8)*dt;
-  const pis=!HASP||onPiste(S.x,S.z),dec=(pis?.04:.09)*G*cosT+.0045*vf*vf+(pis?0:.05*Math.abs(vf))+br*11+Math.abs(w)*.006*Math.abs(vf);
+  const pis=!HASP||onPiste(S.x,S.z),dec=(pis?.025:.055)*G*cosT+.0035*vf*vf+(pis?0:.025*Math.abs(vf))+br*11+Math.abs(w)*.003*Math.abs(vf);
   vf=vf>0?Math.max(0,vf-dec*dt):Math.min(0,vf+dec*dt);
   if(S.push>0){if(vf<8)vf+=Math.min(1,S.push)*1.4;S.push=0;}
   if(br>.3&&Math.hypot(vf,vl)<1.5&&gm<.7){vf=0;vl=0;}
-  S.vx=vf*fx-vl*fz;S.vz=vf*fz+vl*fx;const v2=Math.hypot(S.vx,S.vz);if(v2>45){S.vx*=45/v2;S.vz*=45/v2;}
+  S.vx=vf*fx-vl*fz;S.vz=vf*fz+vl*fx;const v2=Math.hypot(S.vx,S.vz);if(v2>55){S.vx*=55/v2;S.vz*=55/v2;}
  }else{S.h-=inp*.6*dt;const d=Math.exp(-.01*dt);S.vx*=d;S.vz*=d;S.air+=dt;}
  if(S.jt>0)S.jt-=dt;
  if(K.J&&S.gr&&S.jt<=0&&!S.crash){S.vy+=5.5+Math.min(2.5,sp*.1);S.jt=.4;S.gr=false;S.air=0;}
@@ -314,8 +315,10 @@ function step(dt){
 /* ---------- Anzeige ---------- */
 function sprayUpdate(dt){
  const sp=Math.hypot(S.vx,S.vz);
- if(S.gr&&!S.crash&&!S.lift&&sp>6){const f=[Math.sin(S.h),Math.cos(S.h)],r=[-f[1],f[0]];for(let q=0;q<Math.min(3,sp/8);q++){const i=spI++%SPN,e=Math.random()<.5?-1:1;
-  spP[i*3]=S.x-f[0]*.9+r[0]*e*.4;spP[i*3+1]=S.y+.2;spP[i*3+2]=S.z-f[1]*.9+r[1]*e*.4;spV[i*3]=S.vx*.3-f[0]*2+r[0]*e*(1+Math.random()*3);spV[i*3+1]=2+Math.random()*3;spV[i*3+2]=S.vz*.3-f[1]*2+r[1]*e*(1+Math.random()*3);spL[i]=.7;}}
+ if(S.gr&&!S.crash&&!S.lift&&sp>6&&Math.abs(S.turn)>.15){const f=[Math.sin(S.h),Math.cos(S.h)],r=[-f[1],f[0]],e=-Math.sign(S.turn),count=Math.min(5,Math.ceil(sp/7));
+  for(let q=0;q<count;q++){const i=spI++%SPN,side=.32+Math.random()*.18;
+   spP[i*3]=S.x-f[0]*.9+r[0]*e*side;spP[i*3+1]=S.y+.2;spP[i*3+2]=S.z-f[1]*.9+r[1]*e*side;
+   spV[i*3]=S.vx*.3-f[0]*(2+Math.random()*2)+r[0]*e*(1+Math.random()*3);spV[i*3+1]=2+Math.random()*3;spV[i*3+2]=S.vz*.3-f[1]*(2+Math.random()*2)+r[1]*e*(1+Math.random()*3);spL[i]=.7;}}
  for(let i=0;i<SPN;i++){if(spL[i]<=0){spP[i*3+1]=-9999;continue;}spL[i]-=dt;spP[i*3]+=spV[i*3]*dt;spP[i*3+1]+=spV[i*3+1]*dt;spP[i*3+2]+=spV[i*3+2]*dt;spV[i*3+1]-=9*dt;}
  spPts.geometry.attributes.position.needsUpdate=true;
 }
@@ -362,7 +365,7 @@ function fxDraw(sp){
 /* ---------- Start und Menü ---------- */
 let pistesG=[];
 function begin(x,z,h,name){
- Object.assign(S,{x,z,h,y:H(x,z)+.1,vx:0,vz:0,vy:0,gr:true,steer:0,crash:0,jt:0,push:0,tapT:0,tapRot:0,air:0,pts:0,lift:null,pitch:0,t0:performance.now()});camH=h;cpInit=true;
+ Object.assign(S,{x,z,h,y:H(x,z)+.1,vx:0,vz:0,vy:0,gr:true,steer:0,turn:0,crash:0,jt:0,push:0,tapT:0,tapRot:0,air:0,pts:0,lift:null,pitch:0,t0:performance.now()});camH=h;cpInit=true;
  $('nm').textContent=name;$('start').style.display='none';$('pick').style.display='none';ui(1);run=true;lastRun=[x,z,h,name];
  const hn=$('hint');hn.style.display='block';clearTimeout(begin.t);begin.t=setTimeout(()=>hn.style.display='none',7000);
  trkI=0;trkLast=[null,null];trkLS.geometry.setDrawRange(0,0);for(let i=0;i<SPN;i++)spL[i]=0;
