@@ -51,7 +51,7 @@ h1{margin:0 0 4px;font-size:28px;font-weight:850;letter-spacing:-.4px;color:#fff
 <canvas id="c"></canvas><canvas id="fx"></canvas><div id="haze"></div>
 <div id="hud" class="box"><b id="sp">0</b> km/h · <span id="al">0</span> m · <span id="tm">0:00</span><br><small id="nm"></small></div>
 <div id="bar"><button id="rs" aria-label="Neustart">↺</button><button id="top">☰ Menü</button></div><button id="fs" aria-label="Vollbild">⛶</button>
-<div id="hint" class="box">Kurz tippen: Bogen · halten: Kurve · beide gleichzeitig: springen · Joystick nach unten: bremsen</div><div id="msg" class="box"></div>
+<div id="hint" class="box">Berühren und halten: sauber carven · Stick nach oben ziehen: schärfere Kurve · nach unten: bremsen · beide Seiten: springen</div><div id="msg" class="box"></div>
 <div id="sl"><i class="kn"></i></div><div id="sr"><i class="kn"></i></div><button class="cb" id="bJ">▲</button>
 <button id="lbtn"></button><button id="lfast"></button><div id="touch"></div>
 <div id="pick"><div id="pbar"><button id="pback">← Zurück</button><span id="pinfo">Tippe auf die Karte, wo du starten willst.</span><button id="pgo" class="go" disabled>Hier starten</button></div><canvas id="mapc"></canvas><div id="mapm"></div></div>
@@ -75,7 +75,7 @@ h1{margin:0 0 4px;font-size:28px;font-weight:850;letter-spacing:-.4px;color:#fff
   const card=document.getElementById('card');card.innerHTML='<h1>Spiel nicht verfügbar</h1><p>Die 3D-Bibliothek konnte nicht geladen werden. Bitte prüfe deine Internetverbindung und lade die Seite erneut.</p><button class="pb go" onclick="location.reload()">Neu laden</button>';
   return;
  }
-const $=id=>document.getElementById(id),G=11.2,KX=77400,KY=111320,C0=[6.430,45.943],BB={w:6.36,e:6.55,s:45.90,n:46.01};
+const $=id=>document.getElementById(id),G=12.2,KX=77400,KY=111320,C0=[6.430,45.943],BB={w:6.36,e:6.55,s:45.90,n:46.01};
 const X0=(BB.w-C0[0])*KX,X1=(BB.e-C0[0])*KX,Z0=-(BB.n-C0[1])*KY,Z1=-(BB.s-C0[1])*KY;
 const toXZ=(lo,la)=>[(lo-C0[0])*KX,-(la-C0[1])*KY];
 const rnd=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);};
@@ -98,7 +98,7 @@ async function loadDEM(){
  for(let i=0;i<W*Hh;i++)HF[i]=d[i*4]*256+d[i*4+1]+d[i*4+2]/256-32768;
  HW=W;HH=Hh;cpx=(tx(C0[0])-xa)*T;cpy=(ty(C0[1])-ya)*T;sc=T*n/(2*Math.PI*6378137*Math.cos(C0[1]*Math.PI/180));
 }
-function H(x,z){let u=cpx+x*sc,v=cpy+z*sc;u=Math.max(0,Math.min(HW-1.01,u));v=Math.max(0,Math.min(HH-1.01,v));const i=u|0,j=v|0,a=u-i,b=v-j,k=j*HW+i,base=(HF[k]*(1-a)+HF[k+1]*a)*(1-b)+(HF[k+HW]*(1-a)+HF[k+HW+1]*a)*b;const rough=(noise2(x*.0045,z*.0045)-.5)*9+(noise2(x*.018,z*.018)-.5)*3.4+(noise2(x*.03,z*.03)-.5)*.8;return base+rough;}
+function H(x,z){let u=cpx+x*sc,v=cpy+z*sc;u=Math.max(0,Math.min(HW-1.01,u));v=Math.max(0,Math.min(HH-1.01,v));const i=u|0,j=v|0,a=u-i,b=v-j,k=j*HW+i,base=(HF[k]*(1-a)+HF[k+1]*a)*(1-b)+(HF[k+HW]*(1-a)+HF[k+HW+1]*a)*b;const rough=(noise2(x*.0045,z*.0045)-.5)*12+(noise2(x*.018,z*.018)-.5)*5.2+(noise2(x*.03,z*.03)-.5)*1.2;return base+rough;}
 function grad(x,z){const e=6;return[(H(x+e,z)-H(x-e,z))/(2*e),(H(x,z+e)-H(x,z-e))/(2*e)];}
 
 
@@ -186,14 +186,14 @@ function build(pistes){
  const SH=[.30,.43,.63],MD=[.77,.86,.97],LT=[1,.91,.76],RK=[.25,.29,.34],GOLD=[1,.65,.36];
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
   const k=j*W+i,i0=Math.max(0,i-1),i1=Math.min(nx,i+1),j0=Math.max(0,j-1),j1=Math.min(nz,j+1),g0=(Gh[j*W+i1]-Gh[j*W+i0])/((i1-i0)*SP),g1=(Gh[j1*W+i]-Gh[j0*W+i])/((j1-j0)*SP),sl=Math.hypot(g0,g1);
-  const ndl=Math.max(0,(-g0*.624+.469-g1*.624)/Math.sqrt(1+sl*sl)),t=sm(.15,.88,ndl)*(1-.72*A[k]),rk=clamp((sl-.35)*1.8,0,1),c=[0,0,0],variation=(rnd(i*.17,j*.17)-.5)*.075;
-  for(let q=0;q<3;q++){const a=mx(SH[q],MD[q],sm(0,.5,t)),b=mx(a,LT[q],sm(.5,1,t)),warm=GOLD[q];c[q]=(rk>0?mx(b,RK[q]*(.7+.3*ndl),rk):b)*(1-.25*ndl)+warm*.25*ndl+variation;}
-  pos[k*3]=X0+i*SP;pos[k*3+1]=Gh[k];pos[k*3+2]=Z0+j*SP;uv[k*2]=(X0+i*SP)/65;uv[k*2+1]=(Z0+j*SP)/65;col.set(c,k*3);}
+  const wx=X0+i*SP,wz=Z0+j*SP,ndl=Math.max(0,(-g0*.624+.469-g1*.624)/Math.sqrt(1+sl*sl)),t=sm(.15,.88,ndl)*(1-.72*A[k]),rk=clamp((sl-.35)*1.8,0,1),c=[0,0,0],variation=(rnd(i*.17,j*.17)-.5)*.075,patch=(noise2(wx*.008,wz*.008)-.5)*.24+(noise2(wx*.026,wz*.026)-.5)*.1;
+  for(let q=0;q<3;q++){const a=mx(SH[q],MD[q],sm(0,.5,t)),b=mx(a,LT[q],sm(.5,1,t)),warm=GOLD[q];c[q]=clamp((rk>0?mx(b,RK[q]*(.7+.3*ndl),rk):b)*(1-.25*ndl)+warm*.25*ndl+variation+patch*(q===0?.72:q===1?.9:1.12),.12,1);}
+  pos[k*3]=wx;pos[k*3+1]=Gh[k];pos[k*3+2]=wz;uv[k*2]=wx/65;uv[k*2+1]=wz/65;col.set(c,k*3);}
  const idx=new Uint32Array(nx*nz*6);let q=0;
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*W+i,b=a+1,c=a+W,d=c+1;idx[q++]=a;idx[q++]=c;idx[q++]=b;idx[q++]=b;idx[q++]=c;idx[q++]=d;}
  const tg=new THREE.BufferGeometry();tg.setAttribute('position',new THREE.BufferAttribute(pos,3));tg.setAttribute('color',new THREE.BufferAttribute(col,3));tg.setAttribute('uv',new THREE.BufferAttribute(uv,2));tg.setIndex(new THREE.BufferAttribute(idx,1));
  tg.computeVertexNormals();
- const snow=makeSnowTexture();scene.add(new THREE.Mesh(tg,new THREE.MeshStandardMaterial({vertexColors:true,map:snow,bumpMap:snow,bumpScale:.12,roughness:.92,metalness:0})));
+ const snow=makeSnowTexture();scene.add(new THREE.Mesh(tg,new THREE.MeshStandardMaterial({vertexColors:true,map:snow,bumpMap:snow,bumpScale:.28,roughness:.9,metalness:0})));
  // Pisten: breite, präparierte Bänder mit Längsstreifen
  if(pistes.length){
   const c2=document.createElement('canvas');c2.width=8;c2.height=64;const x2=c2.getContext('2d');
@@ -312,23 +312,23 @@ function liftStep(dt){
 /* ---------- Fahrphysik ---------- */
 function step(dt){
  const both=K.L&&K.R;let inp=both?0:(K.R?1:0)-(K.L?1:0);
- S.turn=inp;
+ const turnInput=inp*(K.turnPower||1);S.turn=turnInput;
  const rt=inp?(S.steer*inp>=0?4:9):6;S.steer+=clamp(inp-S.steer,-rt*dt,rt*dt);
  const br=K.B?1:(K.Bt||0),g=gradS(S.x,S.z),gm=Math.hypot(g[0],g[1]),cosT=1/Math.sqrt(1+gm*gm);let sp=Math.hypot(S.vx,S.vz);
  if(S.crash>0){S.crash-=dt;const d=Math.exp(-3*dt);S.vx*=d;S.vz*=d;if(S.crash<=0)S.h=Math.atan2(-g[0],-g[1]);}
  else if(S.gr){
   const k=G*cosT*cosT;S.vx-=g[0]*k*dt;S.vz-=g[1]*k*dt;sp=Math.hypot(S.vx,S.vz);
-  const om=Math.max(1.15,2.55-.018*sp)*Math.min(1,sp/3),w=Math.sign(inp)*Math.pow(Math.abs(inp),1.05)*om;
-  S.h-=w*dt;
-  if(gm>.12&&sp>3&&!(S.push>0)){const fl=Math.atan2(-g[0],-g[1]);let d2=S.h-fl;d2=Math.atan2(Math.sin(d2),Math.cos(d2));if(d2>2.05)S.h=fl+2.05;else if(d2<-2.05)S.h=fl-2.05;}
+  const om=Math.max(.3,.72-.008*sp)*Math.min(1,sp/3),w=Math.sign(inp)*Math.pow(Math.abs(turnInput),1.05)*om;
+  const turnAngle=-w*dt,cs=Math.cos(turnAngle),sn=Math.sin(turnAngle),oldVx=S.vx,oldVz=S.vz;
+  S.vx=oldVx*cs+oldVz*sn;S.vz=oldVz*cs-oldVx*sn;S.h+=turnAngle;
   const fx=Math.sin(S.h),fz=Math.cos(S.h);let vf=S.vx*fx+S.vz*fz,vl=-S.vx*fz+S.vz*fx;
   {const aM=(16-12*br)*cosT,rem=Math.min(Math.abs(vl)*(1-Math.exp(-(6-4*br)*dt)),aM*dt);vl-=Math.sign(vl)*rem;}
-  vl+=clamp(w*Math.max(0,vf)*.2,-8,8)*dt;
-  const pis=!HASP||onPiste(S.x,S.z),dec=(pis?.025:.055)*G*cosT+.0035*vf*vf+(pis?0:.025*Math.abs(vf))+br*11+Math.abs(w)*.003*Math.abs(vf);
+  vl+=clamp(w*Math.max(0,vf)*.04,-4,4)*dt;
+  const pis=!HASP||onPiste(S.x,S.z),dec=(pis?.018:.045)*G*cosT+.0028*vf*vf+(pis?0:.015*Math.abs(vf))+br*11+Math.abs(w)*.0015*Math.abs(vf);
   vf=vf>0?Math.max(0,vf-dec*dt):Math.min(0,vf+dec*dt);
   if(S.push>0){if(vf<8)vf+=Math.min(1,S.push)*1.4;S.push=0;}
   if(br>.3&&Math.hypot(vf,vl)<1.5&&gm<.7){vf=0;vl=0;}
-  S.vx=vf*fx-vl*fz;S.vz=vf*fz+vl*fx;const v2=Math.hypot(S.vx,S.vz);if(v2>55){S.vx*=55/v2;S.vz*=55/v2;}
+  S.vx=vf*fx-vl*fz;S.vz=vf*fz+vl*fx;const v2=Math.hypot(S.vx,S.vz);if(v2>62){S.vx*=62/v2;S.vz*=62/v2;}
  }else{S.h-=inp*.6*dt;const d=Math.exp(-.01*dt);S.vx*=d;S.vz*=d;S.air+=dt;}
  if(S.jt>0)S.jt-=dt;
  if(K.J&&S.gr&&S.jt<=0&&!S.crash){S.vy+=5.5+Math.min(2.5,sp*.1);S.jt=.4;S.gr=false;S.air=0;}
@@ -412,7 +412,7 @@ function begin(x,z,h,name){
 const DN={novice:['Grün','#2a9d55'],easy:['Blau','#1e7fd6'],intermediate:['Rot','#d93c32'],advanced:['Schwarz','#20252c']},ORD={novice:0,easy:1,intermediate:2,advanced:3};
 function showStart(pistes,note){
  run=false;if(sk)sk.visible=false;ui(0);$('hint').style.display='none';$('start').style.display='flex';
- st(note||'Wähle deine Abfahrt. Steuerung: kurz links oder rechts tippen fährt einen Bogen, halten eine längere Kurve, beide Seiten gleichzeitig springen, einen Joystick ganz nach unten ziehen bremst. Handy quer halten.');
+ st(note||'Wähle deine Abfahrt. Berühren und halten: sauber carven; Stick nach oben ziehen: schärfere Kurve; nach unten ziehen: bremsen; beide Seiten gleichzeitig: springen. Handy quer halten.');
  const gm=new Map();for(const w of pistes){if(!w.n)continue;let o=gm.get(w.n);if(!o){o={n:w.n,d:w.d,ws:[]};gm.set(w.n,o);}if(!o.d)o.d=w.d;o.ws.push(w);}
  const items=[...gm.values()].sort((a,b)=>(ORD[a.d]??4)-(ORD[b.d]??4)||a.n.localeCompare(b.n,'fr'));
  const box=$('list');box.innerHTML='';
@@ -441,7 +441,7 @@ addEventListener('contextmenu',e=>e.preventDefault());
 {const b=$('bJ');b.addEventListener('pointerdown',e=>{K.J=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();});['pointerup','pointercancel'].forEach(t=>b.addEventListener(t,()=>{K.J=0;b.classList.remove('on');}));}
 const ptr=new Map(),orbP=new Map(),cvs=$('touch'),bz=p=>clamp((p.dy-42)/36,0,1);
 const upd=()=>{
- let l=0,r=0,b=0;for(const p of ptr.values()){if(p.s<0)l=1;else r=1;b=Math.max(b,bz(p));}K.L=l;K.R=r;K.Bt=b;
+let l=0,r=0,b=0,power=0;for(const p of ptr.values()){if(p.s<0)l=1;else r=1;b=Math.max(b,bz(p));power=Math.max(power,.72+clamp(-p.dy/85,0,1)*.95);}K.L=l;K.R=r;K.Bt=b;K.turnPower=power||1;
  for(const[id,sd]of[['sl',-1],['sr',1]]){let on=0,br=0,dy=0;for(const p of ptr.values())if(p.s===sd){on=1;dy=p.dy;br=bz(p)>0;}const el=$(id);el.classList.toggle('on',!!on);el.classList.toggle('br',!!br);el.firstChild.style.transform='translateY('+clamp(dy,-66,66)+'px)';}
 };
 cvs.addEventListener('pointerdown',e=>{
