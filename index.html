@@ -15,12 +15,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%}
 #bar button,#fs{padding:8px 12px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:rgba(14,32,55,.76);backdrop-filter:blur(10px);font:700 15px system-ui;color:#fff;cursor:pointer;box-shadow:0 5px 16px rgba(8,20,36,.2)}
 #fs{position:fixed;z-index:5;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:42px;padding:8px 0}
 #hint{left:50%;bottom:22px;transform:translateX(-50%);display:none;font-size:13px;max-width:56vw;text-align:center}
-#bJ{width:64px;height:64px;font-size:24px}
 #msg{left:50%;top:22%;transform:translateX(-50%);font-size:24px;display:none;color:#ffe9e4;background:rgba(126,35,41,.86)}
-.cb{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:1px solid rgba(255,255,255,.55);background:linear-gradient(145deg,rgba(42,86,126,.86),rgba(14,32,55,.82));color:#fff;font-size:30px;display:none;touch-action:none;box-shadow:0 6px 22px rgba(8,20,36,.32)}
-.cb.on{background:rgba(200,56,90,.9)}
-#bL{left:max(16px,env(safe-area-inset-left))}#bR{left:calc(max(16px,env(safe-area-inset-left)) + 98px)}
-#bJ{right:max(16px,env(safe-area-inset-right))}#bB{right:calc(max(16px,env(safe-area-inset-right)) + 98px)}
 #start{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,rgba(19,53,92,.18),rgba(8,22,42,.66))}
 #card{width:min(440px,92vw);max-height:88vh;overflow:auto;background:linear-gradient(145deg,rgba(27,58,91,.96),rgba(12,28,49,.97));border:1px solid rgba(255,255,255,.22);border-radius:20px;padding:20px;box-shadow:0 22px 65px rgba(5,16,31,.45);color:#f8fbff}
 h1{margin:0 0 4px;font-size:28px;font-weight:850;letter-spacing:-.4px;color:#fff;text-shadow:0 3px 16px rgba(255,174,93,.22)}
@@ -43,7 +38,7 @@ h1{margin:0 0 4px;font-size:28px;font-weight:850;letter-spacing:-.4px;color:#fff
 #fx{z-index:3;pointer-events:none;display:none}
 #haze{position:fixed;inset:0;z-index:2;pointer-events:none;display:none;background:radial-gradient(ellipse at 50% 55%,rgba(0,0,0,0) 60%,rgba(70,60,120,.3) 100%)}
 #touch{position:fixed;inset:0;z-index:2;touch-action:none}
-.box,#bar,#bJ,#fs,#hint,#msg{z-index:6}
+.box,#bar,#fs,#hint,#msg{z-index:6}
 #start{z-index:10}
 #lbtn{position:fixed;left:50%;bottom:max(96px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;display:none;padding:12px 18px;border:1px solid rgba(255,255,255,.45);border-radius:14px;background:linear-gradient(120deg,#ffbd62,#ec7950);color:#2b2630;font:800 15px system-ui;box-shadow:0 7px 22px rgba(8,20,36,.28)}
 #lfast{position:fixed;right:max(110px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));z-index:6;display:none;padding:12px 16px;border:1px solid rgba(255,255,255,.35);border-radius:14px;background:linear-gradient(120deg,#ef7657,#ca4161);color:#fff;font:800 15px system-ui;box-shadow:0 7px 22px rgba(8,20,36,.28)}
@@ -55,7 +50,7 @@ h1{margin:0 0 4px;font-size:28px;font-weight:850;letter-spacing:-.4px;color:#fff
 <div id="bar"><button id="rs" aria-label="Neustart">↺</button><button id="top">☰ Menü</button></div><button id="fs" aria-label="Vollbild">⛶</button>
 <button id="music" type="button" aria-label="Musik und Sound umschalten">♫ Ton an</button>
 <div id="hint" class="box">Berühren und halten: sauber carven · Stick nach oben ziehen: schärfere Kurve · nach unten: bremsen · beide Seiten: springen</div><div id="msg" class="box"></div>
-<div id="sl"><i class="kn"></i></div><div id="sr"><i class="kn"></i></div><button class="cb" id="bJ">▲</button>
+<div id="sl"><i class="kn"></i></div><div id="sr"><i class="kn"></i></div>
 <button id="lbtn"></button><button id="lfast"></button><div id="touch"></div>
 <div id="pick"><div id="pbar"><button id="pback">← Zurück</button><span id="pinfo">Tippe auf die Karte, wo du starten willst.</span><button id="pgo" class="go" disabled>Hier starten</button></div><canvas id="mapc"></canvas><div id="mapm"></div></div>
 <div id="start"><div id="card"><h1>Le Grand-Bornand</h1><p id="st">Gelände wird geladen …</p><div id="list"></div></div></div>
@@ -84,7 +79,7 @@ const toXZ=(lo,la)=>[(lo-C0[0])*KX,-(la-C0[1])*KY];
 const rnd=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453;return s-Math.floor(s);};
 const noise2=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy,s=t=>t*t*(3-2*t),a=rnd(ix,iy),b=rnd(ix+1,iy),c=rnd(ix,iy+1),d=rnd(ix+1,iy+1);return(a+(b-a)*s(u))*(1-s(v))+(c+(d-c)*s(u))*s(v);};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),st=t=>{$('st').textContent=t;};
-const ui=on=>{for(const id of['hud','bar','bJ','sl','sr','fx','haze'])$(id).style.display=on?(id==='bar'?'flex':'block'):'none';};
+const ui=on=>{for(const id of['hud','bar','sl','sr','fx','haze'])$(id).style.display=on?(id==='bar'?'flex':'block'):'none';};
 let HF,HW,HH,cpx,cpy,sc,HASP=false,mask=new Uint8Array(1),MW=1,MH=1,R,scene,camera,worldFog,terrainMesh,sk,SKY,pickMarker,pickCamera,pickRaycaster,run=false,camH=0,lastRun=null,pr=Math.min(devicePixelRatio||1,1.5);
 const S={x:0,y:0,z:0,vx:0,vz:0,vy:0,h:0,gr:true,steer:0,turn:0,poseTurn:0,animTime:0,brakeSide:0,crash:0,jt:0,t0:0,push:0,tapT:0,tapDir:0,tapRot:0,air:0,airTotal:0,dist:0,carveT:0,pts:0,lift:null,pitch:0,challenge:null,challengeDone:false},K={},tc=new Map(),orb={yaw:0,dist:42,up:22},LS=[1,4,12,40];let LSI=1;
 /* ---------- Höhenmodell (Mapterhorn, wie im Dashboard) ---------- */
@@ -537,7 +532,6 @@ function pole(s){const t=performance.now();if(run&&!S.lift&&lastTap.s&&lastTap.s
 addEventListener('keydown',e=>{const k=KM[e.key];if(k){if((k==='L'||k==='R')&&!e.repeat)pole(k==='L'?-1:1);K[k]=1;e.preventDefault();}});
 addEventListener('keyup',e=>{const k=KM[e.key];if(k)K[k]=0;});
 addEventListener('contextmenu',e=>e.preventDefault());
-{const b=$('bJ');b.addEventListener('pointerdown',e=>{K.J=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();});['pointerup','pointercancel'].forEach(t=>b.addEventListener(t,()=>{K.J=0;b.classList.remove('on');}));}
 const ptr=new Map(),orbP=new Map(),cvs=$('touch'),bz=p=>clamp((p.dy-42)/36,0,1);
 const upd=()=>{
 let l=0,r=0,b=0,power=0;for(const p of ptr.values()){if(p.s<0)l=1;else r=1;b=Math.max(b,bz(p));power=Math.max(power,.72+clamp(-p.dy/85,0,1)*.95);}K.L=l;K.R=r;K.Bt=b;K.turnPower=power||1;
@@ -575,7 +569,7 @@ function drawPick(){
  if(pickPt){const px=(pickPt[0]-X0)/(X1-X0)*cv.width,py=(pickPt[1]-Z0)/(Z1-Z0)*cv.height;x.fillStyle='#c8385a';x.strokeStyle='#fff';x.lineWidth=3;x.beginPath();x.arc(px,py,9,0,6.3);x.fill();x.stroke();}
  $('pinfo').textContent=pickPt?'Start auf '+Math.round(H(pickPt[0],pickPt[1]))+' m':'Tippe auf die Karte, wo du starten willst.';$('pgo').disabled=!pickPt;
 }
-let pm=null,pmk=null,pickFail=false;
+let pm=null,pmk=null,pickFail=false,pickView={x:0,z:0,zoom:1},pickPointers=new Map(),pickPinch=null;
 function mapLibrePick(pistes){
  if(!window.maplibregl||pickFail)return false;
  $('mapc').style.display='none';$('mapm').style.display='block';
@@ -608,17 +602,55 @@ function mapLibrePick(pistes){
 }
 function openPick(pistes){
  scene.fog=null;$('pick').style.display='flex';$('start').style.display='none';$('mapc').style.display='none';$('mapm').style.display='none';
- pickPt=null;pickMarker.visible=false;$('pinfo').textContent='Tippe auf die 3D-Piste, um deinen Startpunkt zu setzen.';$('pgo').disabled=true;
+ pickView={x:(X0+X1)/2,z:(Z0+Z1)/2,zoom:1};pickPointers.clear();pickPinch=null;
+ pickPt=null;pickMarker.visible=false;$('pinfo').textContent='Ziehen: Karte bewegen · Scrollen/Pinch: zoomen · Tippen: Startpunkt';$('pgo').disabled=true;
+}
+function pickCameraUpdate(){
+ const aspect=innerWidth/innerHeight,cx=pickView.x,cz=pickView.z,zoom=pickView.zoom;
+ pickCamera.aspect=aspect;pickCamera.position.set(cx,1300+13200*zoom,cz+(Z1-Z0)*1.3*zoom);pickCamera.lookAt(cx,1300,cz);pickCamera.updateProjectionMatrix();pickCamera.updateMatrixWorld();
 }
 $('pick').addEventListener('pointerdown',e=>{
  if(e.target.closest('#pbar'))return;
- pickRaycaster.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),pickCamera);
- const hit=pickRaycaster.intersectObject(terrainMesh,false)[0];if(!hit)return;
- const x=hit.point.x,z=hit.point.z;if(x<X0||x>X1||z<Z0||z>Z1)return;
- pickPt=[x,z];pickMarker.position.set(x,H(x,z),z);pickMarker.visible=true;$('pinfo').textContent='Startpunkt: '+Math.round(H(x,z))+' m';$('pgo').disabled=false;e.preventDefault();
+ pickPointers.set(e.pointerId,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false});
+ if(pickPointers.size===2){
+  const pts=[...pickPointers.values()];pickPinch={distance:Math.max(1,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y)),zoom:pickView.zoom};
+  pts.forEach(p=>p.moved=true);
+ }
+ try{$('pick').setPointerCapture(e.pointerId);}catch(_){}
+ e.preventDefault();
 });
+$('pick').addEventListener('pointermove',e=>{
+ const p=pickPointers.get(e.pointerId);if(!p)return;
+ const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+ if(Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>7)p.moved=true;
+ if(pickPointers.size>=2){
+  const pts=[...pickPointers.values()],distance=Math.max(1,Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y));
+  if(pickPinch)pickView.zoom=clamp(pickPinch.zoom*pickPinch.distance/distance,.45,2.4);
+ }else if(p.moved){
+  const distance=Math.hypot(13200,1.3*(Z1-Z0))*pickView.zoom,unitsPerPixel=2*distance*Math.tan(42*Math.PI/360)/innerHeight;
+  pickView.x-=dx*unitsPerPixel;pickView.z+=dy*unitsPerPixel;
+ }
+ e.preventDefault();
+});
+function finishPickPointer(e){
+ const p=pickPointers.get(e.pointerId);if(!p)return;
+ const wasPinching=Boolean(pickPinch);pickPointers.delete(e.pointerId);pickPinch=null;
+ if(pickPointers.size===1){const remaining=pickPointers.values().next().value;remaining.x=remaining.startX=remaining.x;remaining.y=remaining.startY=remaining.y;remaining.moved=true;}
+ if(e.type==='pointerup'&&!wasPinching&&!p.moved&&pickPointers.size===0){
+  pickCameraUpdate();
+  pickRaycaster.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),pickCamera);
+  const hit=pickRaycaster.intersectObject(terrainMesh,false)[0];if(!hit)return;
+  const x=hit.point.x,z=hit.point.z;if(x<X0||x>X1||z<Z0||z>Z1)return;
+  pickPt=[x,z];pickMarker.position.set(x,H(x,z),z);pickMarker.visible=true;$('pinfo').textContent='Startpunkt: '+Math.round(H(x,z))+' m';$('pgo').disabled=false;
+ }
+}
+['pointerup','pointercancel'].forEach(type=>$('pick').addEventListener(type,finishPickPointer));
+$('pick').addEventListener('wheel',e=>{
+ if(e.target.closest('#pbar'))return;
+ pickView.zoom=clamp(pickView.zoom*Math.exp(e.deltaY*.001),.45,2.4);e.preventDefault();
+},{passive:false});
 $('pgo').onclick=()=>{if(!pickPt)return;const g=grad(pickPt[0],pickPt[1]);begin(pickPt[0],pickPt[1],Math.atan2(-g[0],-g[1]),'Eigener Start');};
-$('pback').onclick=()=>{scene.fog=worldFog;$('pick').style.display='none';$('start').style.display='flex';pickMarker.visible=false;};
+ $('pback').onclick=()=>{scene.fog=worldFog;$('pick').style.display='none';$('start').style.display='flex';pickMarker.visible=false;pickPointers.clear();pickPinch=null;};
 
 
 /* ---------- Schleife ---------- */
@@ -627,7 +659,7 @@ function loop(now){
  requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
  const picking=$('pick').style.display==='flex';
  if(picking){
-  const aspect=innerWidth/innerHeight,cx=(X0+X1)/2,cz=(Z0+Z1)/2;pickCamera.aspect=aspect;pickCamera.position.set(cx,14500,cz+(Z1-Z0)*1.3);pickCamera.lookAt(cx,1300,cz);pickCamera.updateProjectionMatrix();pickCamera.updateMatrixWorld();
+  pickCameraUpdate();
  }else if(run){
   if(S.lift){acc=0;liftStep(dt);}else{acc+=dt;let n=0;while(acc>=1/120&&n<10){step(1/120);acc-=1/120;n++;}liftNear();}
   fpsA+=dt;if(++fpsN===45){if(fpsA/45>.034&&pr>.7){pr=Math.max(.7,pr*.85);R.setPixelRatio(pr);R.setSize(innerWidth,innerHeight,false);}fpsA=0;fpsN=0;}

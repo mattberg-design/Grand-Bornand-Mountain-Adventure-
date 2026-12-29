@@ -22,15 +22,22 @@ jobs:
       - name: Check whitespace
         run: git diff-tree --check --root -r HEAD
 
-      - name: Check inline game JavaScript
+      - name: Check game controls and inline JavaScript
         run: |
           node <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('index.html', 'utf8');
+          if (/\bid=["']bJ["']/.test(html)) {
+            throw new Error('The on-screen jump button should not be present');
+          }
           const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
             .filter(([, attributes, body]) => !/\bsrc\s*=/.test(attributes) && body.trim());
           if (scripts.length !== 1) {
             throw new Error(`Expected one inline game script, found ${scripts.length}`);
+          }
+          if (!scripts[0][2].includes("$('pick').addEventListener('wheel'") ||
+              !scripts[0][2].includes("$('pick').addEventListener('pointermove'")) {
+            throw new Error('The 3D start map must support zooming and panning');
           }
           fs.writeFileSync('/tmp/game-inline.js', scripts[0][2]);
           NODE
