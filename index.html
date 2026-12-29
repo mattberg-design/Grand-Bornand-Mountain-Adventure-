@@ -53,7 +53,7 @@ h1{margin:0 0 4px;font-size:28px;font-weight:850;letter-spacing:-.4px;color:#fff
 <canvas id="c"></canvas><canvas id="fx"></canvas><div id="haze"></div>
 <div id="hud" class="box"><b id="sp">0</b> km/h · <span id="al">0</span> m · <span id="tm">0:00</span><br><small id="nm"></small><small id="goal"></small></div>
 <div id="bar"><button id="rs" aria-label="Neustart">↺</button><button id="top">☰ Menü</button></div><button id="fs" aria-label="Vollbild">⛶</button>
-<button id="music" type="button" aria-label="Musik umschalten">♫ Musik an</button>
+<button id="music" type="button" aria-label="Musik und Sound umschalten">♫ Ton an</button>
 <div id="hint" class="box">Berühren und halten: sauber carven · Stick nach oben ziehen: schärfere Kurve · nach unten: bremsen · beide Seiten: springen</div><div id="msg" class="box"></div>
 <div id="sl"><i class="kn"></i></div><div id="sr"><i class="kn"></i></div><button class="cb" id="bJ">▲</button>
 <button id="lbtn"></button><button id="lfast"></button><div id="touch"></div>
@@ -320,8 +320,8 @@ function liftStep(dt){
  if(L.d>=w.L){const g=gradS(S.x,S.z);if(Math.hypot(g[0],g[1])>.05)S.h=Math.atan2(-g[0],-g[1]);S.lift=null;S.y=H(S.x,S.z)+.3;S.vx=Math.sin(S.h)*2;S.vz=Math.cos(S.h)*2;S.gr=false;S.air=0;lfBtn(0);orb.yaw=0;flash('Oben angekommen');}
 }
 
-/* Original, locally generated mountain ambience; no audio assets or network needed. */
-let audioContext=null,musicGain=null,musicTimer=0,musicStep=0,musicOn=true;
+/* Original, locally generated soundtrack and mountain soundscape. */
+let audioContext=null,audioMaster=null,musicGain=null,windGain=null,carveGain=null,liftGain=null,musicTimer=0,soundTimer=0,musicStep=0,musicOn=true;
 try{musicOn=localStorage.getItem('gbg-music')!=='off';}catch(e){}
 const musicNotes=[146.83,220,293.66,369.99,440,369.99,293.66,220,164.81,246.94,329.63,392,493.88,392,329.63,246.94];
 function tone(freq,when,duration,wave,volume){
@@ -336,20 +336,48 @@ function musicTick(){
  if(musicStep%8===4)tone(n*1.5,t+.08,.45,'sine',.035);
  musicStep++;
 }
+function noiseSource(filterType,frequency,gainValue){
+ const buffer=audioContext.createBuffer(1,audioContext.sampleRate*2,audioContext.sampleRate),data=buffer.getChannelData(0);
+ for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+ const src=audioContext.createBufferSource(),filter=audioContext.createBiquadFilter(),gain=audioContext.createGain();
+ src.buffer=buffer;src.loop=true;filter.type=filterType;filter.frequency.value=frequency;gain.gain.value=gainValue;
+ src.connect(filter);filter.connect(gain);gain.connect(audioMaster);src.start();return gain;
+}
+function buildSoundscape(){
+ audioMaster=audioContext.createGain();audioMaster.gain.value=0;audioMaster.connect(audioContext.destination);
+ musicGain=audioContext.createGain();musicGain.gain.value=.2;musicGain.connect(audioMaster);
+ windGain=noiseSource('lowpass',620,.035);carveGain=noiseSource('bandpass',1350,0);
+ liftGain=audioContext.createGain();liftGain.gain.value=0;liftGain.connect(audioMaster);
+ const motor=audioContext.createOscillator(),motorFilter=audioContext.createBiquadFilter();motor.type='triangle';motor.frequency.value=58;
+ motorFilter.type='lowpass';motorFilter.frequency.value=240;motor.connect(motorFilter);motorFilter.connect(liftGain);motor.start();
+}
+function soundTick(){
+ if(!audioContext||audioContext.state!=='running')return;
+ const t=audioContext.currentTime,sp=Math.hypot(S.vx,S.vz),riding=run&&Boolean(S.lift),carving=run&&S.gr&&!S.crash&&!S.lift&&sp>5?clamp((sp-5)/18,0,1)*clamp(Math.abs(S.turn),0,1):0;
+ carveGain.gain.setTargetAtTime(carving*.12,t,.09);
+ liftGain.gain.setTargetAtTime(riding ? 0.075 : 0,t,.22);
+ windGain.gain.setTargetAtTime(run ? (riding ? 0.022 : 0.035) : 0,t,.7);
+}
 async function setMusic(on){
  musicOn=on;try{localStorage.setItem('gbg-music',on?'on':'off');}catch(e){}
- $('music').textContent=on?'♫ Musik an':'♫ Musik aus';$('music').setAttribute('aria-pressed',String(on));
- if(!on){if(musicTimer){clearInterval(musicTimer);musicTimer=0;}if(musicGain)musicGain.gain.setTargetAtTime(0,audioContext.currentTime,.12);return;}
+ $('music').textContent=on?'♫ Ton an':'♫ Ton aus';$('music').setAttribute('aria-pressed',String(on));
+ if(!on){
+  if(musicTimer){clearInterval(musicTimer);musicTimer=0;}if(soundTimer){clearInterval(soundTimer);soundTimer=0;}
+  if(audioMaster){audioMaster.gain.setTargetAtTime(0,audioContext.currentTime,.12);setTimeout(()=>{if(!musicOn&&audioContext&&audioContext.state==='running')audioContext.suspend().catch(e=>console.warn('Audio konnte nicht pausiert werden',e));},220);}
+  return;
+ }
  const Audio=window.AudioContext||window.webkitAudioContext;
  if(!Audio){$('music').textContent='♫ Nicht verfügbar';return;}
  try{
-  if(!audioContext){audioContext=new Audio();musicGain=audioContext.createGain();musicGain.gain.value=.2;musicGain.connect(audioContext.destination);}
-  await audioContext.resume();musicGain.gain.setTargetAtTime(.2,audioContext.currentTime,.2);if(!musicTimer){musicTick();musicTimer=setInterval(musicTick,440);}
+  if(!audioContext){audioContext=new Audio();buildSoundscape();}
+  await audioContext.resume();audioMaster.gain.setTargetAtTime(.8,audioContext.currentTime,.2);
+  if(!musicTimer){musicTick();musicTimer=setInterval(musicTick,440);}
+  if(!soundTimer){soundTick();soundTimer=setInterval(soundTick,100);}
  }
  catch(e){$('music').textContent='♫ Audio blockiert';console.warn('Musik konnte nicht gestartet werden',e);}
 }
 $('music').addEventListener('click',()=>setMusic(!musicOn));
-$('music').textContent=musicOn?'♫ Musik an':'♫ Musik aus';$('music').setAttribute('aria-pressed',String(musicOn));
+$('music').textContent=musicOn?'♫ Ton an':'♫ Ton aus';$('music').setAttribute('aria-pressed',String(musicOn));
 
 /* ---------- Fahrphysik ---------- */
 function step(dt){

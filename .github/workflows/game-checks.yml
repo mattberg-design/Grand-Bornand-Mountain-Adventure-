@@ -1,0 +1,37 @@
+name: Game checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check game source
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check whitespace
+        run: git diff-tree --check --root -r HEAD
+
+      - name: Check inline game JavaScript
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+            .filter(([, attributes, body]) => !/\bsrc\s*=/.test(attributes) && body.trim());
+          if (scripts.length !== 1) {
+            throw new Error(`Expected one inline game script, found ${scripts.length}`);
+          }
+          fs.writeFileSync('/tmp/game-inline.js', scripts[0][2]);
+          NODE
+          node --check /tmp/game-inline.js
