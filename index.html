@@ -9,6 +9,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%}
 .box{position:fixed;padding:8px 12px;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(14,32,55,.76);color:#f5f8ff;backdrop-filter:blur(10px);box-shadow:0 6px 24px rgba(8,20,36,.2)}
 #hud{left:max(12px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:none}
 #hud b{font-size:32px;color:#ffd17e;text-shadow:0 2px 12px rgba(255,150,62,.35)}
+#goal{display:block;max-width:230px;color:#d8eaff;font-size:12px}
+#music{position:fixed;z-index:11;right:max(12px,env(safe-area-inset-right));top:64px;padding:8px 11px;border:1px solid rgba(255,255,255,.28);border-radius:11px;background:rgba(14,32,55,.82);color:#fff;font:700 13px system-ui;cursor:pointer}
 #bar{position:fixed;right:calc(max(12px,env(safe-area-inset-right)) + 52px);top:max(10px,env(safe-area-inset-top));display:none;gap:8px}
 #bar button,#fs{padding:8px 12px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:rgba(14,32,55,.76);backdrop-filter:blur(10px);font:700 15px system-ui;color:#fff;cursor:pointer;box-shadow:0 5px 16px rgba(8,20,36,.2)}
 #fs{position:fixed;z-index:5;right:max(12px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:42px;padding:8px 0}
@@ -49,8 +51,9 @@ h1{margin:0 0 4px;font-size:28px;font-weight:850;letter-spacing:-.4px;color:#fff
 <script async src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.1/dist/maplibre-gl.js"></script>
 </head><body>
 <canvas id="c"></canvas><canvas id="fx"></canvas><div id="haze"></div>
-<div id="hud" class="box"><b id="sp">0</b> km/h · <span id="al">0</span> m · <span id="tm">0:00</span><br><small id="nm"></small></div>
+<div id="hud" class="box"><b id="sp">0</b> km/h · <span id="al">0</span> m · <span id="tm">0:00</span><br><small id="nm"></small><small id="goal"></small></div>
 <div id="bar"><button id="rs" aria-label="Neustart">↺</button><button id="top">☰ Menü</button></div><button id="fs" aria-label="Vollbild">⛶</button>
+<button id="music" type="button" aria-label="Musik umschalten">♫ Musik an</button>
 <div id="hint" class="box">Berühren und halten: sauber carven · Stick nach oben ziehen: schärfere Kurve · nach unten: bremsen · beide Seiten: springen</div><div id="msg" class="box"></div>
 <div id="sl"><i class="kn"></i></div><div id="sr"><i class="kn"></i></div><button class="cb" id="bJ">▲</button>
 <button id="lbtn"></button><button id="lfast"></button><div id="touch"></div>
@@ -83,7 +86,7 @@ const noise2=(x,y)=>{const ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy,s=t=>
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),st=t=>{$('st').textContent=t;};
 const ui=on=>{for(const id of['hud','bar','bJ','sl','sr','fx','haze'])$(id).style.display=on?(id==='bar'?'flex':'block'):'none';};
 let HF,HW,HH,cpx,cpy,sc,HASP=false,mask=new Uint8Array(1),MW=1,MH=1,R,scene,camera,worldFog,terrainMesh,sk,SKY,pickMarker,pickCamera,pickRaycaster,run=false,camH=0,lastRun=null,pr=Math.min(devicePixelRatio||1,1.5);
-const S={x:0,y:0,z:0,vx:0,vz:0,vy:0,h:0,gr:true,steer:0,turn:0,poseTurn:0,animTime:0,brakeSide:0,crash:0,jt:0,t0:0,push:0,tapT:0,tapDir:0,tapRot:0,air:0,pts:0,lift:null,pitch:0},K={},tc=new Map(),orb={yaw:0,dist:42,up:22},LS=[1,4,12,40];let LSI=1;
+const S={x:0,y:0,z:0,vx:0,vz:0,vy:0,h:0,gr:true,steer:0,turn:0,poseTurn:0,animTime:0,brakeSide:0,crash:0,jt:0,t0:0,push:0,tapT:0,tapDir:0,tapRot:0,air:0,airTotal:0,dist:0,carveT:0,pts:0,lift:null,pitch:0,challenge:null,challengeDone:false},K={},tc=new Map(),orb={yaw:0,dist:42,up:22},LS=[1,4,12,40];let LSI=1;
 /* ---------- Höhenmodell (Mapterhorn, wie im Dashboard) ---------- */
 async function loadDEM(){
  let tpl='https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
@@ -317,6 +320,37 @@ function liftStep(dt){
  if(L.d>=w.L){const g=gradS(S.x,S.z);if(Math.hypot(g[0],g[1])>.05)S.h=Math.atan2(-g[0],-g[1]);S.lift=null;S.y=H(S.x,S.z)+.3;S.vx=Math.sin(S.h)*2;S.vz=Math.cos(S.h)*2;S.gr=false;S.air=0;lfBtn(0);orb.yaw=0;flash('Oben angekommen');}
 }
 
+/* Original, locally generated mountain ambience; no audio assets or network needed. */
+let audioContext=null,musicGain=null,musicTimer=0,musicStep=0,musicOn=true;
+try{musicOn=localStorage.getItem('gbg-music')!=='off';}catch(e){}
+const musicNotes=[146.83,220,293.66,369.99,440,369.99,293.66,220,164.81,246.94,329.63,392,493.88,392,329.63,246.94];
+function tone(freq,when,duration,wave,volume){
+ const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type=wave;osc.frequency.setValueAtTime(freq,when);
+ gain.gain.setValueAtTime(.0001,when);gain.gain.exponentialRampToValueAtTime(volume,when+.035);gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
+ osc.connect(gain);gain.connect(musicGain);osc.start(when);osc.stop(when+duration+.02);
+}
+function musicTick(){
+ if(!audioContext||!musicGain||audioContext.state!=='running')return;
+ const t=audioContext.currentTime+.04,n=musicNotes[musicStep%musicNotes.length];tone(n,t,.7,'triangle',.13);
+ if(musicStep%4===0)tone(n/2,t,.95,'sine',.16);
+ if(musicStep%8===4)tone(n*1.5,t+.08,.45,'sine',.035);
+ musicStep++;
+}
+async function setMusic(on){
+ musicOn=on;try{localStorage.setItem('gbg-music',on?'on':'off');}catch(e){}
+ $('music').textContent=on?'♫ Musik an':'♫ Musik aus';$('music').setAttribute('aria-pressed',String(on));
+ if(!on){if(musicTimer){clearInterval(musicTimer);musicTimer=0;}if(musicGain)musicGain.gain.setTargetAtTime(0,audioContext.currentTime,.12);return;}
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ if(!Audio){$('music').textContent='♫ Nicht verfügbar';return;}
+ try{
+  if(!audioContext){audioContext=new Audio();musicGain=audioContext.createGain();musicGain.gain.value=.2;musicGain.connect(audioContext.destination);}
+  await audioContext.resume();musicGain.gain.setTargetAtTime(.2,audioContext.currentTime,.2);if(!musicTimer){musicTick();musicTimer=setInterval(musicTick,440);}
+ }
+ catch(e){$('music').textContent='♫ Audio blockiert';console.warn('Musik konnte nicht gestartet werden',e);}
+}
+$('music').addEventListener('click',()=>setMusic(!musicOn));
+$('music').textContent=musicOn?'♫ Musik an':'♫ Musik aus';$('music').setAttribute('aria-pressed',String(musicOn));
+
 /* ---------- Fahrphysik ---------- */
 function step(dt){
  const both=K.L&&K.R;let inp=both?0:(K.R?1:0)-(K.L?1:0);
@@ -346,7 +380,7 @@ function step(dt){
  S.animTime+=dt;
  if(S.jt>0)S.jt-=dt;
  if(K.J&&S.gr&&S.jt<=0&&!S.crash){S.vy+=5.5+Math.min(2.5,sp*.1);S.jt=.4;S.gr=false;S.air=0;}
- S.x+=S.vx*dt;S.z+=S.vz*dt;
+ const oldX=S.x,oldZ=S.z;S.x+=S.vx*dt;S.z+=S.vz*dt;
  if(S.x<X0+40){S.x=X0+40;S.vx=Math.max(0,S.vx);}if(S.x>X1-40){S.x=X1-40;S.vx=Math.min(0,S.vx);}
  if(S.z<Z0+40){S.z=Z0+40;S.vz=Math.max(0,S.vz);}if(S.z>Z1-40){S.z=Z1-40;S.vz=Math.min(0,S.vz);}
  const was=S.gr;S.vy-=G*dt;S.y+=S.vy*dt;const gh=H(S.x,S.z);
@@ -356,6 +390,9 @@ function step(dt){
    if(!S.crash&&imp>16)crash('Zu hart gelandet!');else{const l=clamp(.96-Math.max(0,imp-4)*.014,.68,.96);S.vx*=l;S.vz*=l;if(S.air>1){const p=Math.floor(S.air*30);S.pts+=p;flash('Sprung +'+p);}}}
   S.y=gh;S.vy=g2[0]*S.vx+g2[1]*S.vz;S.gr=true;if(!was)S.air=0;
  }else if(S.y-gh<.65&&S.vy<=2){const g3=gradS(S.x,S.z);S.y=gh;S.vy=g3[0]*S.vx+g3[1]*S.vz;S.gr=true;S.air=0;}else S.gr=false;
+ S.dist+=Math.hypot(S.x-oldX,S.z-oldZ);if(!S.gr&&!S.crash)S.airTotal+=dt;
+ if(S.gr&&!S.crash&&!S.lift&&sp>8&&Math.abs(inp)>.45){S.carveT+=dt;if(S.carveT>=.25){S.pts+=Math.max(1,Math.floor(sp*.035));S.carveT-=.25;}}
+ else S.carveT=Math.max(0,S.carveT-dt*.5);
  if(!S.crash&&S.y<gh+3&&Math.hypot(S.vx,S.vz)>2){const ci=Math.floor(S.x/20),cj=Math.floor(S.z/20);
   for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){const a=tc.get(i+'_'+j);if(a)for(const t of a){const d=Math.hypot(S.x-t[0],S.z-t[1]);if(d<1.4){const u=d||1;S.x=t[0]+(S.x-t[0])/u*3;S.z=t[1]+(S.z-t[1])/u*3;crash('Baum!');}}}}
 }
@@ -419,8 +456,22 @@ function fxDraw(sp){
 
 /* ---------- Start und Menü ---------- */
 let pistesG=[];
-function begin(x,z,h,name){
- scene.fog=worldFog;Object.assign(S,{x,z,h,y:H(x,z)+.1,vx:0,vz:0,vy:0,gr:true,steer:0,turn:0,poseTurn:0,animTime:0,brakeSide:0,crash:0,jt:0,push:0,tapT:0,tapRot:0,air:0,pts:0,lift:null,pitch:0,t0:performance.now()});pickMarker.visible=false;camH=h;cpInit=true;
+const challenges=[
+ {id:'distance',name:'Tal-Entdecker',description:'Fahre 1.800 m durch das Gelände.',target:1800,metric:'dist',unit:'m'},
+ {id:'air',name:'Schneezeit',description:'Sammle 3 Sekunden Flugzeit.',target:3,metric:'airTotal',unit:'s'},
+ {id:'score',name:'Kurven & Sprünge',description:'Sammle 250 Punkte durch Carving und Sprünge.',target:250,metric:'pts',unit:'Pkt'}
+];
+let career={completed:[],best:0};
+try{const saved=JSON.parse(localStorage.getItem('gbg-career-v1')||'null');if(saved&&Array.isArray(saved.completed))career={completed:saved.completed,best:Number(saved.best)||0};}catch(e){}
+function saveCareer(){try{localStorage.setItem('gbg-career-v1',JSON.stringify(career));}catch(e){console.warn('Fortschritt konnte nicht gespeichert werden',e);}}
+function challengeProgress(){
+ const c=S.challenge;if(!c){$('goal').textContent='Freeride · '+Math.floor(S.dist)+' m · '+S.pts+' Punkte';return;}
+ const value=S[c.metric],done=value>=c.target;
+ $('goal').textContent=(done?'✓ ':'Ziel: ')+c.name+' · '+(c.metric==='airTotal'?value.toFixed(1):Math.floor(value))+' / '+c.target+' '+c.unit;
+ if(done&&!S.challengeDone){S.challengeDone=true;if(!career.completed.includes(c.id))career.completed.push(c.id);saveCareer();flash('Ziel geschafft: '+c.name+'!');}
+}
+function begin(x,z,h,name,challenge=null){
+ scene.fog=worldFog;Object.assign(S,{x,z,h,y:H(x,z)+.1,vx:0,vz:0,vy:0,gr:true,steer:0,turn:0,poseTurn:0,animTime:0,brakeSide:0,crash:0,jt:0,push:0,tapT:0,tapRot:0,air:0,airTotal:0,dist:0,carveT:0,pts:0,lift:null,pitch:0,challenge,challengeDone:false,t0:performance.now()});pickMarker.visible=false;camH=h;cpInit=true;setMusic(musicOn);
  $('nm').textContent=name;$('start').style.display='none';$('pick').style.display='none';ui(1);run=true;lastRun=[x,z,h,name];
  const hn=$('hint');hn.style.display='block';clearTimeout(begin.t);begin.t=setTimeout(()=>hn.style.display='none',7000);
  trkI=0;trkLast=[null,null];trkLS.geometry.setDrawRange(0,0);for(let i=0;i<SPN;i++)spL[i]=0;
@@ -428,11 +479,14 @@ function begin(x,z,h,name){
 }
 const DN={novice:['Grün','#2a9d55'],easy:['Blau','#1e7fd6'],intermediate:['Rot','#d93c32'],advanced:['Schwarz','#20252c']},ORD={novice:0,easy:1,intermediate:2,advanced:3};
 function showStart(pistes,note){
+ if(run){career.best=Math.max(career.best,S.pts);saveCareer();}
  run=false;if(sk)sk.visible=false;ui(0);$('hint').style.display='none';$('start').style.display='flex';
  st(note||'Wähle deine Abfahrt. Berühren und halten: sauber carven; Stick nach oben ziehen: schärfere Kurve; nach unten ziehen: bremsen; beide Seiten gleichzeitig: springen. Handy quer halten.');
  const gm=new Map();for(const w of pistes){if(!w.n)continue;let o=gm.get(w.n);if(!o){o={n:w.n,d:w.d,ws:[]};gm.set(w.n,o);}if(!o.d)o.d=w.d;o.ws.push(w);}
  const items=[...gm.values()].sort((a,b)=>(ORD[a.d]??4)-(ORD[b.d]??4)||a.n.localeCompare(b.n,'fr'));
  const box=$('list');box.innerHTML='';
+ const careerInfo=document.createElement('p');careerInfo.textContent='Bergziele: '+career.completed.length+' / '+challenges.length+' · Bestleistung: '+career.best+' Punkte';careerInfo.style.cssText='text-align:center;color:#ffd17e;font-size:13px;font-weight:750';box.appendChild(careerInfo);
+ for(const c of challenges){const b=document.createElement('button');b.className='pb';b.textContent=(career.completed.includes(c.id)?'✓ ':'◇ ')+c.name+' — '+c.description;b.onclick=()=>{const[x,z]=toXZ(6.445,45.958),g=grad(x,z);begin(x,z,Math.atan2(-g[0],-g[1]),c.name,c);};box.appendChild(b);}
  const mb=document.createElement('button');mb.className='pb go';mb.textContent='Startpunkt auf der Karte wählen';mb.onclick=()=>openPick(pistes);box.appendChild(mb);
  const fr=document.createElement('button');fr.className='pb';fr.textContent='Freeride ab Mont Lachat';
  fr.onclick=()=>{const[x,z]=toXZ(6.445,45.958),g=grad(x,z);begin(x,z,Math.atan2(-g[0],-g[1]),'Freeride');};box.appendChild(fr);
@@ -551,6 +605,7 @@ function loop(now){
   fpsA+=dt;if(++fpsN===45){if(fpsA/45>.034&&pr>.7){pr=Math.max(.7,pr*.85);R.setPixelRatio(pr);R.setSize(innerWidth,innerHeight,false);}fpsA=0;fpsN=0;}
   const sp=Math.hypot(S.vx,S.vz);$('sp').textContent=Math.round(sp*3.6);$('al').textContent=Math.round(S.y);const s=Math.floor((performance.now()-S.t0)/1000);$('tm').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
   $('nm').textContent=curN()+' · '+S.pts+' Pkt';
+  challengeProgress();
   npcUpdate(dt);sprayUpdate(dt);tracksUpdate();skierUpdate(dt);treeUpdate();camUpdate(dt);fxDraw(sp);
  }else{const a=now/30000;camera.position.set(Math.cos(a)*3500+500,2800,Math.sin(a)*3500-1000);camera.lookAt(500,1400,-1000);}
  chairUpdate(now);SKY.position.copy(picking?pickCamera.position:camera.position);R.render(scene,picking?pickCamera:camera);
