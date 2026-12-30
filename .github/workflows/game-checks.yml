@@ -46,17 +46,27 @@ jobs:
             "ArrowUp:'U'", 'K.airVertical=airVertical']) {
             if (!game.includes(control)) throw new Error(`Missing aerial trick control: ${control}`);
           }
-          const scoreSource = game.match(/function scoreAirTricks\(spin,flip,air\)\{[\s\S]*?\n\}/);
+          const scoreSource = game.match(/function scoreAirTricks\(spin,flip\)\{[\s\S]*?\n\s*\}/);
           if (!scoreSource) throw new Error('Aerial trick scoring function was not found');
           const scoreAirTricks = vm.runInNewContext(`(${scoreSource[0]})`);
           const turn = Math.PI * 2;
-          const spin = scoreAirTricks(turn, 0, 1.4);
+          const spin = scoreAirTricks(turn, 0);
           assert.equal(spin.clean, true);
           assert.equal(spin.spins, 1);
-          const combo = scoreAirTricks(turn, -turn, 1.5);
+          const combo = scoreAirTricks(turn, -turn);
           assert.equal(combo.flips, 1);
-          assert.equal(combo.points, 737);
-          assert.equal(scoreAirTricks(Math.PI, 0, 1).clean, false);
+          assert.equal(combo.points, 700);
+          assert.equal(scoreAirTricks(0, 0).points, 0);
+          assert.equal(scoreAirTricks(0, 0, 100).points, 0);
+          assert.equal(scoreAirTricks(Math.PI, 0).clean, false);
+          const jumpSource = game.match(/function jumpImpulse\(speed\)\{[\s\S]*?\n\s*\}/);
+          if (!jumpSource) throw new Error('Physical jump impulse was not found');
+          const jumpImpulse = vm.runInNewContext(`(${jumpSource[0]})`);
+          assert.equal(jumpImpulse(0), 4.4);
+          assert.ok(Math.abs(jumpImpulse(62) - 6.8) < 1e-9);
+          assert.ok(Math.abs(jumpImpulse(120) - 6.8) < 1e-9);
+          assert.ok(game.includes('G=9.81'));
+          assert.ok(game.includes('S.vy+=jumpImpulse(sp)'));
           fs.writeFileSync('/tmp/game-inline.js', scripts[0][2]);
           NODE
           node --check /tmp/game-inline.js
