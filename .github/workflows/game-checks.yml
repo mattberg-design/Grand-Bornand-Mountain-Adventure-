@@ -67,6 +67,14 @@ jobs:
           assert.ok(Math.abs(jumpImpulse(120) - 6.8) < 1e-9);
           assert.ok(game.includes('G=12.2,AIR_G=9.81'));
           assert.ok(game.includes('S.vy+=jumpImpulse(sp)'));
+          const carveSource = game.match(/function carveAngularSpeed\(speed\)\{[\s\S]*?\n\s*\}/);
+          if (!carveSource) throw new Error('Carving turn response was not found');
+          const carveAngularSpeed = vm.runInNewContext(`(${carveSource[0]})`);
+          assert.equal(carveAngularSpeed(0), 0);
+          assert.equal(carveAngularSpeed(20), 1.7);
+          assert.equal(carveAngularSpeed(60), 1.5);
+          assert.ok(game.includes('S.steer*turnPower'));
+          assert.ok(game.includes('S.poseTurn)*Math.min(1,dt*14)'));
           assert.ok(game.includes('function pulseJump()'));
           assert.ok(game.includes('lastJumpTap.s===sd&&t-lastJumpTap.t<320'));
           assert.ok(game.includes('K.J=1;setTimeout(()=>{K.J=0;},180)'));
