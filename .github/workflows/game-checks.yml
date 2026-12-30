@@ -67,6 +67,18 @@ jobs:
           assert.ok(Math.abs(jumpImpulse(120) - 6.8) < 1e-9);
           assert.ok(game.includes('G=12.2,AIR_G=9.81'));
           assert.ok(game.includes('S.vy+=jumpImpulse(sp)'));
+          assert.ok(game.includes('function pulseJump()'));
+          assert.ok(game.includes('lastJumpTap.s===sd&&t-lastJumpTap.t<320'));
+          assert.ok(game.includes('K.J=1;setTimeout(()=>{K.J=0;},180)'));
+          assert.ok(game.includes('R.shadowMap.enabled=true'));
+          assert.ok(game.includes('sunLight.castShadow=true'));
+          assert.ok(game.includes('sunLight.shadow.mapSize.set(2048,2048)'));
+          assert.ok(game.includes('function enableShadows(root)'));
+          assert.ok(game.includes('enableShadows(scene)'));
+          assert.ok(game.includes('enableShadows(g);scene.add(g)'));
+          assert.ok(game.includes("g.addColorStop(0,'#153f68')"));
+          assert.ok(game.includes('0x32c34b'));
+          assert.ok(game.includes('wallM=[0x3f261b,0x50301f,0x603a24,0x382219]'));
           fs.writeFileSync('/tmp/game-inline.js', scripts[0][2]);
           NODE
           node --check /tmp/game-inline.js
