@@ -26,6 +26,8 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require('node:fs');
+          const assert = require('node:assert/strict');
+          const vm = require('node:vm');
           const html = fs.readFileSync('index.html', 'utf8');
           if (/\bid=["']bJ["']/.test(html)) {
             throw new Error('The on-screen jump button should not be present');
@@ -39,6 +41,22 @@ jobs:
               !scripts[0][2].includes("$('pick').addEventListener('pointermove'")) {
             throw new Error('The 3D start map must support zooming and panning');
           }
+          const game = scripts[0][2];
+          for (const control of ['S.airSpin+=inp*spinRate*dt', 'S.airFlip+=vertical*4.7*dt',
+            "ArrowUp:'U'", 'K.airVertical=airVertical']) {
+            if (!game.includes(control)) throw new Error(`Missing aerial trick control: ${control}`);
+          }
+          const scoreSource = game.match(/function scoreAirTricks\(spin,flip,air\)\{[\s\S]*?\n\}/);
+          if (!scoreSource) throw new Error('Aerial trick scoring function was not found');
+          const scoreAirTricks = vm.runInNewContext(`(${scoreSource[0]})`);
+          const turn = Math.PI * 2;
+          const spin = scoreAirTricks(turn, 0, 1.4);
+          assert.equal(spin.clean, true);
+          assert.equal(spin.spins, 1);
+          const combo = scoreAirTricks(turn, -turn, 1.5);
+          assert.equal(combo.flips, 1);
+          assert.equal(combo.points, 737);
+          assert.equal(scoreAirTricks(Math.PI, 0, 1).clean, false);
           fs.writeFileSync('/tmp/game-inline.js', scripts[0][2]);
           NODE
           node --check /tmp/game-inline.js
