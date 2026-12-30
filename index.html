@@ -502,15 +502,19 @@ function scoreAirTricks(spin,flip){
 function jumpImpulse(speed){
  return 4.4+Math.min(2.4,Math.max(0,speed)*.065);
 }
+function carveAngularSpeed(speed){
+ return Math.max(.9,1.8-.005*speed)*Math.min(1,speed/2.5);
+}
 function step(dt){
  const both=K.L&&K.R;let inp=both?0:(K.R?1:0)-(K.L?1:0);
- const turnInput=inp*(K.turnPower||1);S.turn=turnInput;
- const rt=inp?(S.steer*inp>=0?4:9):6;S.steer+=clamp(inp-S.steer,-rt*dt,rt*dt);
+ const turnPower=K.turnPower||1;
+ const rt=inp?(S.steer*inp>=0?7:12):8;S.steer+=clamp(inp-S.steer,-rt*dt,rt*dt);
+ const turnInput=clamp(S.steer*turnPower,-1.7,1.7);S.turn=turnInput;
  const br=K.B?1:(K.Bt||0),g=gradS(S.x,S.z),gm=Math.hypot(g[0],g[1]),cosT=1/Math.sqrt(1+gm*gm);let sp=Math.hypot(S.vx,S.vz);
  if(S.crash>0){S.crash-=dt;const d=Math.exp(-3*dt);S.vx*=d;S.vz*=d;if(S.crash<=0)S.h=Math.atan2(-g[0],-g[1]);}
  else if(S.gr){
   const k=G*cosT*cosT;S.vx-=g[0]*k*dt;S.vz-=g[1]*k*dt;sp=Math.hypot(S.vx,S.vz);
-  const om=Math.max(.45,1.05-.006*sp)*Math.min(1,sp/3),w=Math.sign(inp)*Math.pow(Math.abs(turnInput),1.05)*om;
+  const w=Math.sign(turnInput)*Math.pow(Math.abs(turnInput),1.05)*carveAngularSpeed(sp);
   if(br>.04&&sp>2){
    if(!S.brakeSide)S.brakeSide=inp||1;
    const travel=Math.atan2(S.vx,S.vz),target=travel+S.brakeSide*Math.PI/2,d=Math.atan2(Math.sin(target-S.h),Math.cos(target-S.h));
@@ -587,21 +591,21 @@ function animateSkierPose(g,dt,turn,speed,grounded,airborne,crashed,pitch,phase)
  const ease=(v,target,rate)=>v+(target-v)*Math.min(1,dt*rate);
  pose.u.position.y=ease(pose.u.position.y,1-.09*compression-.11*carve+(grounded?Math.abs(stride)*.012:0),10);
  pose.u.rotation.x=ease(pose.u.rotation.x,crashed?.38:.16-clamp(pitch*.08,-.06,.06)-(airborne?.08:0),8);
- pose.u.rotation.z=ease(pose.u.rotation.z,crashed?.2:-lean*.1,8);
- pose.u.rotation.y=ease(pose.u.rotation.y,crashed?0:-lean*.12,8);
+ pose.u.rotation.z=ease(pose.u.rotation.z,crashed?.2:-lean*.13,10);
+ pose.u.rotation.y=ease(pose.u.rotation.y,crashed?0:-lean*.14,9);
  pose.u.scale.y=ease(pose.u.scale.y,crashed?.72:1-.025*compression,8);
  pose.head.rotation.x=ease(pose.head.rotation.x,-pose.u.rotation.x*.18,7);
  pose.head.rotation.y=ease(pose.head.rotation.y,-lean*.09,7);
- pose.skis.rotation.z=ease(pose.skis.rotation.z,crashed?0:-lean*.34,9);
+ pose.skis.rotation.z=ease(pose.skis.rotation.z,crashed?0:-lean*.42,12);
  pose.skis.rotation.x=ease(pose.skis.rotation.x,grounded?stride*.008:0,7);
  pose.legs.forEach((leg,i)=>{const side=i?1:-1;leg.rotation.x=ease(leg.rotation.x,crashed?-.45:stride*side*.055,8);leg.rotation.z=ease(leg.rotation.z,crashed?0:lean*side*.045,8);});
- pose.knees.forEach((k,i)=>{const side=i?1:-1;k.rotation.z=ease(k.rotation.z,crashed?0:lean*side*.08,9);k.rotation.x=ease(k.rotation.x,crashed?.55:.14+compression*.09+carve*.34+Math.max(0,stride*side)*.07+(airborne?.13:0),9);k.position.x=ease(k.position.x,-side*lean*.035,9);});
+ pose.knees.forEach((k,i)=>{const side=i?1:-1;k.rotation.z=ease(k.rotation.z,crashed?0:lean*side*.11,12);k.rotation.x=ease(k.rotation.x,crashed?.55:.14+compression*.09+carve*.4+Math.max(0,stride*side)*.07+(airborne?.13:0),12);k.position.x=ease(k.position.x,-side*lean*.045,10);});
  pose.arms.forEach((a,i)=>{const swing=stride*(i?1:-1);a.arm.rotation.x=ease(a.arm.rotation.x,crashed?-.2:.22+swing*.035,7);a.arm.rotation.z=ease(a.arm.rotation.z,crashed?-a.side*.2:a.side*(.1-lean*.035+swing*.018+(airborne?.05:0)),7);a.fore.rotation.x=ease(a.fore.rotation.x,crashed?.68:.82+carve*.08-swing*.025,8);a.fore.rotation.z=ease(a.fore.rotation.z,-a.side*.12-lean*.025,8);});
 }
 function npcUpdate(dt){for(const n of npcs){n.d+=n.v*dt;if(n.d>n.w.L)n.d=0;n.phase+=dt*n.v*.5;const q=liftPos(n.w,n.d),x=q[0]-q[3]*n.o,z=q[1]+q[2]*n.o,target=Math.atan2(q[2],q[3])+Math.PI;if(n.yaw===null)n.yaw=target;const d=Math.atan2(Math.sin(target-n.yaw),Math.cos(target-n.yaw));n.yaw+=d*Math.min(1,dt*5);n.g.position.set(x,H(x,z)+.3+Math.sin(n.phase*2)*.025,z);n.g.rotation.y=n.yaw;const ahead=liftPos(n.w,Math.min(n.w.L,n.d+6)),heading=Math.atan2(ahead[0]-q[0],ahead[1]-q[1])+Math.PI,curve=Math.atan2(Math.sin(heading-target),Math.cos(heading-target));animateSkierPose(n.g,dt,clamp(curve*1.5,-.65,.65),n.v,true,false,false,0,n.phase);}}
 function skierUpdate(dt){
  const sp=Math.hypot(S.vx,S.vz),g=gradS(S.x,S.z),pit=Math.atan(g[0]*Math.sin(S.h)+g[1]*Math.cos(S.h));S.pitch+=(pit-S.pitch)*Math.min(1,dt*8);
- S.poseTurn+=(S.turn-S.poseTurn)*Math.min(1,dt*9);const lean=S.poseTurn;
+ S.poseTurn+=(S.turn-S.poseTurn)*Math.min(1,dt*14);const lean=S.poseTurn;
  const ground=H(S.x,S.z),height=Math.max(0,S.y-ground),surfaceOffset=onPiste(S.x,S.z)?.62:.34;
  sk.visible=true;sk.position.set(S.x,S.y+(S.gr?surfaceOffset:.26),S.z);sk.rotation.order='YXZ';sk.rotation.y=S.h+Math.PI+(!S.gr?S.airSpin:0);
  skShadow.visible=!S.lift;skShadow.position.set(S.x,ground+(onPiste(S.x,S.z)?.55:.04),S.z);skShadow.material.opacity=clamp(.24-height*.018,.035,.24);skShadow.scale.setScalar(1+height*.035);
