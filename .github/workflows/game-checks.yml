@@ -42,7 +42,7 @@ jobs:
             throw new Error('The 3D start map must support zooming and panning');
           }
           const game = scripts[0][2];
-          for (const control of ['S.airSpin+=inp*spinRate*dt', 'S.airFlip+=vertical*4.7*dt',
+          for (const control of ['S.airSpin+=inp*spinRate*dt', 'S.airFlip+=vertical*4.4*dt',
             "ArrowUp:'U'", 'K.airVertical=airVertical']) {
             if (!game.includes(control)) throw new Error(`Missing aerial trick control: ${control}`);
           }
@@ -65,7 +65,7 @@ jobs:
           assert.equal(jumpImpulse(0), 4.4);
           assert.ok(Math.abs(jumpImpulse(62) - 6.8) < 1e-9);
           assert.ok(Math.abs(jumpImpulse(120) - 6.8) < 1e-9);
-          assert.ok(game.includes('G=9.81'));
+          assert.ok(game.includes('G=12.2,AIR_G=9.81'));
           assert.ok(game.includes('S.vy+=jumpImpulse(sp)'));
           fs.writeFileSync('/tmp/game-inline.js', scripts[0][2]);
           NODE
